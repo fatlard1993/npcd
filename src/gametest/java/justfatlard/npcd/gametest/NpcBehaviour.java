@@ -1,0 +1,106 @@
+package justfatlard.npcd.gametest;
+
+import java.util.concurrent.CompletableFuture;
+import justfatlard.npcd.Npc;
+import justfatlard.npcd.Npcd;
+import justfatlard.npcd.Skin;
+import justfatlard.npcd.Task;
+import justfatlard.pandorical.gametest.Smoke;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * On a stone floor in the sky: an NPC made through the API walks around a wall to the far side,
+ * a dropped walk is told apart from a failed one, a click says its line, a handle cannot be had
+ * twice, a player's blow does not hurt it, and its skin is its profile.
+ */
+public final class NpcBehaviour implements FabricClientGameTest {
+
+	private static final int FLOOR = 16;
+
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		Smoke.run(context, "npcd-justfatlard", session -> {
+			BlockPos[] floor = new BlockPos[1];
+			Npc[] npc = new Npc[1];
+			@SuppressWarnings("unchecked")
+			CompletableFuture<Boolean>[] walk = new CompletableFuture[1];
+
+			session.onServer(server -> {
+				var source = server.createCommandSourceStack().withSuppressedOutput();
+				server.getCommands().performPrefixedCommand(source, "gamerule spawn_mobs false");
+				ServerPlayer player = session.player();
+				ServerLevel level = (ServerLevel) player.level();
+				floor[0] = player.blockPosition().above(40);
+				lay(level, floor[0]);
+				// A wall across the middle with one gap at the far end, so the way is not straight.
+				for (int x = 0; x < FLOOR - 2; x++) {
+					for (int y = 1; y <= 2; y++) level.setBlockAndUpdate(floor[0].offset(x, y, FLOOR / 2), Blocks.STONE.defaultBlockState());
+				}
+				player.teleportTo(floor[0].getX() + 1.5, floor[0].getY() + 1, floor[0].getZ() + 1.5);
+
+				npc[0] = Npcd.create(level, Vec3.atBottomCenterOf(floor[0].offset(2, 1, 2)), 0F, "tester", null);
+				check(Npcd.find(server, "tester").orElse(null) == npc[0], "a made NPC is not found by its handle");
+				check(Npcd.where(server, "tester").isPresent(), "a made NPC is not in the index");
+				boolean refused = false;
+				try {
+					Npcd.create(level, Vec3.atBottomCenterOf(floor[0].offset(4, 1, 2)), 0F, "tester", null);
+				} catch (IllegalArgumentException e) {
+					refused = true;
+				}
+				check(refused, "a handle was had twice");
+
+				check(!npc[0].hurtServer(level, level.damageSources().playerAttack(player), 5F), "a player's blow hurt an NPC");
+				check(npc[0].getHealth() == npc[0].getMaxHealth(), "an NPC lost health to a blow");
+
+				npc[0].setSkin(new Skin.OfPlayer("Notch"));
+				check("Notch".equals(npc[0].getProfile().name().orElse(null)), "a player's skin is not the NPC's profile");
+
+				npc[0].addClick(new Npc.Click(false, "Hello", false));
+				check(npc[0].interact(player, InteractionHand.MAIN_HAND, npc[0].position()) == InteractionResult.SUCCESS,
+					"a click with a line to say was not answered");
+
+				CompletableFuture<Boolean> dropped = npc[0].then(Task.pause(1000));
+				npc[0].now(Task.say(Component.literal("Now")));
+				check(dropped.isDone() && !dropped.join(), "a task dropped for another did not end");
+
+				walk[0] = npc[0].then(Task.walk(floor[0].offset(2, 1, FLOOR - 2)));
+			});
+
+			// Around the wall: about twenty-five blocks at a walk, five seconds or so.
+			int waited = 0;
+			for (; waited < 40 && !walk[0].isDone(); waited++) session.waitTicks(10);
+			System.out.println("[npcd test] walked round the wall in about " + waited * 10 + " ticks");
+
+			session.onServer(server -> {
+				check(walk[0].isDone(), "an NPC was still walking after twenty seconds, at " + npc[0].blockPosition());
+				check(walk[0].join(), "an NPC found no way around a wall, from " + npc[0].blockPosition());
+				check(npc[0].blockPosition().closerThan(floor[0].offset(2, 1, FLOOR - 2), 1.5),
+					"an NPC said it arrived but stands at " + npc[0].blockPosition());
+
+				Npcd.remove(npc[0]);
+			});
+			session.waitTicks(2);
+			session.onServer(server -> check(Npcd.where(server, "tester").isEmpty(), "a removed NPC kept its handle"));
+		});
+	}
+
+	private static void lay(ServerLevel level, BlockPos corner) {
+		for (int x = 0; x < FLOOR; x++) for (int z = 0; z < FLOOR; z++) {
+			level.setBlockAndUpdate(corner.offset(x, 0, z), Blocks.STONE.defaultBlockState());
+			for (int y = 1; y <= 4; y++) level.setBlockAndUpdate(corner.offset(x, y, z), Blocks.AIR.defaultBlockState());
+		}
+	}
+
+	private static void check(boolean condition, String failure) {
+		if (!condition) throw new AssertionError(failure);
+	}
+}

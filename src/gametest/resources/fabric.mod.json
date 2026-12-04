@@ -1,0 +1,19 @@
+{
+	"schemaVersion": 1,
+	"id": "npcd-gametest",
+	"version": "1.0.0",
+	"name": "NPCs tests",
+	"description": "Loads the mod and joins a world, then walks an NPC around a wall on a floor in the sky and holds it to what the readme says.",
+	"license": "MIT",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-client-gametest": [
+			"justfatlard.npcd.gametest.SmokeTest",
+			"justfatlard.npcd.gametest.NpcBehaviour"
+		]
+	},
+	"depends": {
+		"npcd-justfatlard": "*",
+		"fabric-client-gametest-api-v1": "*"
+	}
+}

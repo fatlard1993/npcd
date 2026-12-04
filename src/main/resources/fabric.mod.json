@@ -1,0 +1,40 @@
+{
+	"schemaVersion": 1,
+	"id": "npcd-justfatlard",
+	"version": "${version}",
+	"name": "NPCs",
+	"description": "Characters in any skin or model that walk, talk and answer a click, scripted by commands or other mods",
+	"authors": [
+		"justfatlard"
+	],
+	"contact": {
+		"homepage": "https://github.com/fatlard1993/npcd",
+		"sources": "https://github.com/fatlard1993/npcd",
+		"issues": "https://github.com/fatlard1993/npcd/issues"
+	},
+	"license": "MIT",
+	"icon": "assets/npcd-justfatlard/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"justfatlard.npcd.Main"
+		]
+	},
+	"mixins": [
+		"npcd-justfatlard.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=${loaderVersion}",
+		"minecraft": "${minecraftDependency}",
+		"java": ">=25",
+		"pandorical": ">=15.21.0",
+		"fabric-api": "${fabricApiVersion}"
+	},
+	"custom": {
+		"modmenu": {
+			"links": {
+				"modmenu.donate": "https://github.com/sponsors/fatlard1993"
+			}
+		}
+	}
+}
