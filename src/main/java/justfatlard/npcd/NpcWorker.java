@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.UUID;
 import justfatlard.pandorical.api.Worker;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
@@ -63,6 +64,17 @@ final class NpcWorker implements Worker {
 	@Override
 	public void lookAt(BlockPos pos) {
 		npc.face(Vec3.atCenterOf(pos));
+	}
+
+	@Override
+	public void lookAt(Entity target) {
+		npc.face(target.getEyePosition());
+	}
+
+	@Override
+	public boolean say(String text) {
+		npc.say(Component.literal(text));
+		return true;
 	}
 
 	@Override

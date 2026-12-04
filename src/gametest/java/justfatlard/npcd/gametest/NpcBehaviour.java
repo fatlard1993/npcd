@@ -94,6 +94,26 @@ public final class NpcBehaviour implements FabricClientGameTest {
 			session.waitTicks(2);
 			session.onServer(server -> check(Npcd.where(server, "tester").isEmpty(), "a removed NPC kept its handle"));
 
+			// A program's look and say: the NPC turns to the player, and speaks, which a golem could not.
+			Npc[] crier = new Npc[1];
+			session.onServer(server -> {
+				ServerLevel level = (ServerLevel) session.player().level();
+				Vec3 player = session.player().position();
+				// Behind the player's back as it faces, so turning to them is a half turn, not luck.
+				crier[0] = Npcd.create(level, player.add(3, 0, 0), -90F, "crier", null);
+				var parsed = crier[0].runProgram("look at nearest player; say Fresh bread!; wait 200");
+				check(parsed.ok(), "look and say did not parse: " + parsed.problems());
+			});
+			session.waitTicks(10);
+			session.onServer(server -> {
+				Vec3 toPlayer = session.player().position().subtract(crier[0].position());
+				float facing = (float) (Math.toDegrees(Math.atan2(-toPlayer.x, toPlayer.z)));
+				float off = Math.abs(net.minecraft.util.Mth.wrapDegrees(crier[0].getYHeadRot() - facing));
+				check(off < 20F, "an NPC told to look at the nearest player is " + off + " degrees off them");
+				check(crier[0].getProgramFailure() == null, "an NPC could not say its line: " + crier[0].getProgramFailure());
+				Npcd.remove(crier[0]);
+			});
+
 			// The copper golem's program language, run by an NPC: a stack carried from a barrel to a chest.
 			Npc[] porter = new Npc[1];
 			BlockPos[] chest = new BlockPos[1];
