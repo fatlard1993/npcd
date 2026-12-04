@@ -15,6 +15,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.Container;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -90,7 +93,37 @@ public final class NpcBehaviour implements FabricClientGameTest {
 			});
 			session.waitTicks(2);
 			session.onServer(server -> check(Npcd.where(server, "tester").isEmpty(), "a removed NPC kept its handle"));
+
+			// The copper golem's program language, run by an NPC: a stack carried from a barrel to a chest.
+			Npc[] porter = new Npc[1];
+			BlockPos[] chest = new BlockPos[1];
+			session.onServer(server -> {
+				ServerLevel level = (ServerLevel) session.player().level();
+				BlockPos barrel = floor[0].offset(3, 1, 3);
+				chest[0] = floor[0].offset(7, 1, 3);
+				level.setBlockAndUpdate(barrel, Blocks.BARREL.defaultBlockState());
+				level.setBlockAndUpdate(chest[0], Blocks.CHEST.defaultBlockState());
+				((Container) level.getBlockEntity(barrel)).setItem(0, new ItemStack(Items.COBBLESTONE, 32));
+				porter[0] = Npcd.create(level, Vec3.atBottomCenterOf(floor[0].offset(5, 1, 5)), 0F, "porter", null);
+				var parsed = porter[0].runProgram("take any from nearest barrel; put any into nearest chest");
+				check(parsed.ok(), "a golem's program did not parse for an NPC: " + parsed.problems());
+			});
+			int carried = 0;
+			for (; carried < 60 && !holds(session, chest[0]); carried++) session.waitTicks(10);
+			System.out.println("[npcd test] carried a stack by program in about " + carried * 10 + " ticks");
+			session.onServer(server -> {
+				check(holds(session, chest[0]), "an NPC running a program did not carry the stack; its last run stopped at "
+					+ porter[0].getProgramFailure());
+				Npcd.remove(porter[0]);
+			});
 		});
+	}
+
+	private static boolean holds(Smoke.Session session, BlockPos chest) {
+		boolean[] found = new boolean[1];
+		session.onServer(server -> found[0] = ((ServerLevel) session.player().level()).getBlockEntity(chest) instanceof Container container
+			&& !container.isEmpty());
+		return found[0];
 	}
 
 	private static void lay(ServerLevel level, BlockPos corner) {

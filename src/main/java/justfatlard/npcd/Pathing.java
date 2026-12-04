@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.PriorityQueue;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.tags.BlockTags;
@@ -35,14 +36,24 @@ public final class Pathing {
 	/** Clockwise, so each pair of neighbours in it brackets a diagonal. */
 	private static final Direction[] AROUND = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
 
-	/** A route from {@code start} to {@code goal}, both the block the feet are in, or null if none was found. */
+	/**
+	 * A route from {@code start} to {@code goal}, both the block the feet are in, or null if none was
+	 * found. A goal nobody can stand in (a chest, a lever on a wall) is reached by standing beside it:
+	 * within a block across, from two below to one above.
+	 */
 	public static @Nullable List<BlockPos> find(Level level, BlockPos start, BlockPos goal) {
-		if (!standable(level, goal)) {
-			BlockPos below = goal.below();
-			if (standable(level, below)) goal = below;
-			else return null;
+		BlockPos target = goal;
+		Predicate<BlockPos> arrived;
+		if (standable(level, goal)) {
+			arrived = goal::equals;
+		} else if (standable(level, goal.below())) {
+			target = goal.below();
+			arrived = goal.below()::equals;
+		} else {
+			arrived = at -> !at.equals(goal) && Math.abs(at.getX() - goal.getX()) <= 1 && Math.abs(at.getZ() - goal.getZ()) <= 1
+				&& at.getY() - goal.getY() >= -2 && at.getY() - goal.getY() <= 1;
 		}
-		final BlockPos target = goal;
+		if (arrived.test(start)) return List.of(start);
 		Map<BlockPos, BlockPos> from = new HashMap<>();
 		Map<BlockPos, Double> spent = new HashMap<>();
 		PriorityQueue<Step> open = new PriorityQueue<>((a, b) -> Double.compare(a.cost, b.cost));
@@ -52,7 +63,7 @@ public final class Pathing {
 		int looked = 0;
 		while (!open.isEmpty() && looked++ < BUDGET) {
 			BlockPos at = open.poll().pos;
-			if (at.equals(target)) return route(from, at);
+			if (arrived.test(at)) return route(from, at);
 			double here = spent.get(at);
 			for (Step next : neighbours(level, at)) {
 				double cost = here + next.cost;

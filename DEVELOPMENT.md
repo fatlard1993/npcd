@@ -12,10 +12,11 @@ Compiles against Pandorical's working tree as a subproject.
 
 | class | what it holds |
 |---|---|
-| `Npc` | the entity: a `Mannequin` that walks, turns, talks and answers clicks; its saved look, owner and clicks; its task queue |
+| `Npc` | the entity: a `Mannequin` that walks, turns, talks and answers clicks; its saved look, owner, clicks and program; its task queue, which a program waits behind |
 | `Npcd` | the public face for other mods: the entity type, `create`/`find`/`where`/`remove`, the `INTERACT` and `LOAD` events, and keeping handles unique as NPCs load |
 | `Task` | one step of a script, and the steps the mod knows |
-| `Pathing` | A* over standable blocks. A mannequin is not a `Mob`, so the game's navigation is closed to it |
+| `Pathing` | A* over standable blocks. A mannequin is not a `Mob`, so the game's navigation is closed to it. A goal nobody can stand in, a chest, is reached by stopping beside it |
+| `NpcWorker` | the NPC as Pandorical's program runner drives it, so it runs copper golem programs: walking by `Pathing`, its owner's rights, and the steps only it does, `say` |
 | `Skin`, `Skins` | what an NPC wears; image skins kept under the world by SHA-1 and handed to Pandorical's `SkinApi` once per server life |
 | `NpcIndex` | every NPC by handle, loaded or not, on the overworld: uniqueness, last-seen places, per-player counts |
 | `Access` | who may make and direct NPCs: ops, a granted attachment, or the `npcd-justfatlard:create` node |

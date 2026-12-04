@@ -12,6 +12,8 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import justfatlard.npcd.mixin.MannequinAccess;
 import justfatlard.pandorical.api.PandoricalApi;
+import justfatlard.pandorical.program.Program;
+import justfatlard.pandorical.program.Runner;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
@@ -87,6 +89,13 @@ public class Npc extends Mannequin {
 	private final Deque<Task> queue = new ArrayDeque<>();
 	private @Nullable Task current;
 	private final Map<UUID, Long> lastClick = new HashMap<>();
+
+	private @Nullable String programText;
+	private @Nullable Program program;
+	private @Nullable Runner runner;
+	private @Nullable BlockPos programHome;
+	private @Nullable String programFailure;
+	private boolean programPaused;
 
 	private @Nullable List<BlockPos> route;
 	private int routeIndex;
@@ -293,6 +302,59 @@ public class Npc extends Mannequin {
 		level.getServer().getCommands().performPrefixedCommand(source, command);
 	}
 
+	// ---- Programs ----
+
+	/**
+	 * Run a program, the same language copper golems run, round and round, or none. Tasks still come
+	 * first: while any are queued the program waits, and picks up where it was when they are done.
+	 * Where it was given the program is its home, where it goes back to after a failed run.
+	 */
+	public void runProgram(@Nullable Program program) {
+		if (runner != null) runner.stop();
+		halt();
+		this.program = program;
+		this.programText = program == null ? null : program.print();
+		this.programHome = program == null ? null : blockPosition();
+		this.programFailure = null;
+		this.runner = program == null ? null : new Runner(new NpcWorker(this));
+	}
+
+	/** Parses and runs a program; the problems, and nothing run, if it does not parse. */
+	public Program.Parsed runProgram(String text) {
+		Program.Parsed parsed = Program.parse(text);
+		if (parsed.ok()) runProgram(parsed.program());
+		return parsed;
+	}
+
+	public @Nullable Program getProgram() {
+		return program;
+	}
+
+	/** Why its last run failed, which step and what was wrong, or null if none has since it was given the program. */
+	public @Nullable String getProgramFailure() {
+		return programFailure;
+	}
+
+	BlockPos programHome() {
+		return programHome != null ? programHome : blockPosition();
+	}
+
+	void programFailed(String why) {
+		programFailure = why;
+	}
+
+	private void runProgramTick() {
+		if (program == null || runner == null || !(level() instanceof ServerLevel level)) return;
+		if (!isIdle()) {
+			// A task took over: let go of any lid or half-broken block, and pick the program up after.
+			if (!programPaused) runner.stop();
+			programPaused = true;
+			return;
+		}
+		programPaused = false;
+		runner.tick(level, program);
+	}
+
 	// ---- Walking ----
 
 	/** Sets off for a block. Walking tasks call this; {@link #walking()} says how it is going. */
@@ -379,8 +441,9 @@ public class Npc extends Mannequin {
 	protected void serverAiStep() {
 		super.serverAiStep();
 		runTasks();
+		runProgramTick();
 		steer();
-		if (lookAtPlayers && isIdle() && route == null && tickCount % 5 == 0) watchNearest();
+		if (lookAtPlayers && isIdle() && program == null && route == null && tickCount % 5 == 0) watchNearest();
 	}
 
 	private void runTasks() {
@@ -447,6 +510,8 @@ public class Npc extends Mannequin {
 		npcd.putBoolean("look_at_players", lookAtPlayers);
 		ValueOutput.TypedOutputList<Click> saved = npcd.list("clicks", Click.CODEC);
 		for (Click click : clicks) saved.add(click);
+		npcd.storeNullable("program", Codec.STRING, programText);
+		npcd.storeNullable("program_home", BlockPos.CODEC, programHome);
 	}
 
 	@Override
@@ -466,6 +531,13 @@ public class Npc extends Mannequin {
 		lookAtPlayers = npcd.getBooleanOr("look_at_players", true);
 		clicks.clear();
 		npcd.listOrEmpty("clicks", Click.CODEC).forEach(clicks::add);
+		BlockPos home = npcd.read("program_home", BlockPos.CODEC).orElse(null);
+		npcd.read("program", Codec.STRING).ifPresent(text -> {
+			Program.Parsed parsed = Program.parse(text);
+			if (parsed.ok()) runProgram(parsed.program());
+			else Main.LOGGER.warn("[{}] NPC {} kept a program that no longer reads: {}", Main.MOD_ID, handle, parsed.problems());
+		});
+		if (home != null && program != null) programHome = home;
 		applyLook();
 	}
 }

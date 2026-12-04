@@ -112,6 +112,22 @@ A walk with no way there, or one stuck for three tries, is given up and the queu
 
 The queue is not saved. After a restart, or when the chunk unloads, the NPC stands where it was with nothing to do. A function that should keep it busy starts it again.
 
+## Programs
+
+An NPC can run a program, round and round: the same programs [Copper Golem Workers](https://github.com/fatlard1993/copper-golem-workers) golems run. Fetching, carrying, farming, minding a door:
+
+```
+/npc porter program set take any from nearest barrel; put any into nearest chest
+/npc porter program
+/npc porter program clear
+```
+
+Steps go between `;`. The language is the golem's own: `take`, `put`, `pick up`, `throw toward`, `use`, `use on`, `break`, `place`, `place on`, `walk to`, `wait`, `repeat` and `if` with their `end`, and `when powered` or `while powered` to run on a signal. Copper Golem Workers' readme has the whole language. An NPC does not `sort`. A run that cannot go on stops, puts back what it was carrying, and goes home (where it was given the program) to start over. `/npc porter program` says which step stopped it and why.
+
+An NPC works with its maker's rights. It opens and breaks only what they could. A container named to a key stays shut to it. So does a chest or door locked against its maker with Chest Utils or More Doors, and a block someone else glued with Kragle. An NPC an op made belongs to nobody. It opens only what is open to everyone and breaks nothing anyone has locked: an op's NPC is not a key to the server.
+
+Tasks come first. Tell an NPC running a program to walk somewhere or say something and it does that. The program waits, then picks up where it left off.
+
 ## Answering a Click
 
 ```

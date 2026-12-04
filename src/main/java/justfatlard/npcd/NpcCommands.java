@@ -18,6 +18,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import justfatlard.pandorical.api.SettingsApi;
+import justfatlard.pandorical.program.Program;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -109,6 +110,7 @@ public final class NpcCommands {
 			.then(Commands.literal("on").executes(context -> watch(context, true)))
 			.then(Commands.literal("off").executes(context -> watch(context, false))));
 		npc.then(click());
+		npc.then(program());
 		npc.then(Commands.literal("stop").executes(context -> {
 			npc(context).stop();
 			return 1;
@@ -383,6 +385,41 @@ public final class NpcCommands {
 			}))
 			.then(Commands.literal("clear").executes(context -> {
 				npc(context).clearClicks();
+				return 1;
+			}));
+	}
+
+	private static ArgumentBuilder<CommandSourceStack, ?> program() {
+		return Commands.literal("program")
+			.executes(context -> {
+				Npc npc = npc(context);
+				Program program = npc.getProgram();
+				CommandSourceStack source = context.getSource();
+				if (program == null) {
+					source.sendSuccess(() -> Component.literal(npc.getHandle() + " runs no program"), false);
+					return 0;
+				}
+				String oneLine = program.print().replace("\n", "; ");
+				source.sendSuccess(() -> Component.literal(npc.getHandle() + " runs: " + oneLine), false);
+				String failure = npc.getProgramFailure();
+				if (failure != null) source.sendSuccess(() -> Component.literal("Its last run stopped at " + failure).withStyle(ChatFormatting.GRAY), false);
+				return 1;
+			})
+			.then(Commands.literal("set").then(Commands.argument("steps", StringArgumentType.greedyString())
+				.executes(context -> {
+					Npc npc = npc(context);
+					Program.Parsed parsed = Program.parse(StringArgumentType.getString(context, "steps"));
+					if (!parsed.ok()) {
+						for (Program.Problem problem : parsed.problems()) context.getSource().sendFailure(Component.literal(problem.toString()));
+						return 0;
+					}
+					if (parsed.program().steps().isEmpty()) return fail(context.getSource(), "A program needs at least one step");
+					npc.runProgram(parsed.program());
+					context.getSource().sendSuccess(() -> Component.literal(npc.getHandle() + " is running it, from here"), false);
+					return 1;
+				})))
+			.then(Commands.literal("clear").executes(context -> {
+				npc(context).runProgram((Program) null);
 				return 1;
 			}));
 	}
