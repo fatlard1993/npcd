@@ -4,8 +4,10 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
@@ -108,14 +110,33 @@ public final class Skins {
 	private static Skin.Image keep(MinecraftServer server, byte[] png, boolean slim) {
 		check(png);
 		String sha1 = sha1(png);
-		Path file = stored(server).resolve(sha1 + ".png");
+		Path directory = stored(server);
+		Path file = directory.resolve(sha1 + ".png");
 		try {
-			Files.createDirectories(file.getParent());
-			if (!Files.exists(file)) Files.write(file, png);
+			Files.createDirectories(directory);
+			if (!Files.exists(file)) write(directory, file, png);
 		} catch (IOException e) {
 			throw new SkinException("Could not keep the skin: " + e.getMessage());
 		}
 		return new Skin.Image(sha1, slim);
+	}
+
+	/**
+	 * Through a temporary file beside it, so a crash or a full disk mid-write never leaves a torn
+	 * image under the name of its hash, which nothing would ever write again.
+	 */
+	private static void write(Path directory, Path file, byte[] png) throws IOException {
+		Path temporary = Files.createTempFile(directory, file.getFileName().toString(), ".tmp");
+		try {
+			Files.write(temporary, png);
+			try {
+				Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			} catch (AtomicMoveNotSupportedException e) {
+				Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
+			}
+		} finally {
+			Files.deleteIfExists(temporary);
+		}
 	}
 
 	/**
