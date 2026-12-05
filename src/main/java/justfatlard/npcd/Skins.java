@@ -1,6 +1,5 @@
 package justfatlard.npcd;
 
-import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -9,12 +8,17 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.HexFormat;
+import java.util.Iterator;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.regex.Pattern;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
+import javax.imageio.stream.MemoryCacheImageInputStream;
 import justfatlard.pandorical.api.PandoricalApi;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.server.MinecraftServer;
@@ -27,13 +31,16 @@ import net.minecraft.world.level.storage.LevelResource;
  *
  * <p>An image arrives from a URL or from {@code config/npcd/skins/<name>.png}, which is where an
  * op puts skins for players to choose from. Either way it must be a 64x64 PNG, the layout every
- * skin since 1.8 uses; nothing larger than {@link #MAX_BYTES} is read. A URL is fetched by
- * {@link SkinFetch}.
+ * skin since 1.8 uses; nothing larger than {@link #MAX_BYTES} is read, and the image's size is read
+ * from its header before any of it is decoded. A URL is fetched by {@link SkinFetch}.
  */
 public final class Skins {
 	private Skins() {}
 
 	static final int MAX_BYTES = 64 * 1024;
+	/** Every skin is this many pixels square. */
+	public static final int SIZE = 64;
+	private static final byte[] PNG_SIGNATURE = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
 	private static final Pattern FILE_NAME = Pattern.compile("[a-z0-9_.-]{1,64}");
 
 	/** The images handed to Pandorical in this server's life; it keeps them until it stops. */
@@ -68,8 +75,10 @@ public final class Skins {
 		byte[] png;
 		try {
 			if (!Files.isRegularFile(file)) throw new SkinException("No skin " + name + ".png in config/npcd/skins");
-			if (Files.size(file) > MAX_BYTES) throw new SkinException(name + ".png is over " + MAX_BYTES / 1024 + " KB");
-			png = Files.readAllBytes(file);
+			try (InputStream in = Files.newInputStream(file)) {
+				png = in.readNBytes(MAX_BYTES + 1);
+			}
+			if (png.length > MAX_BYTES) throw new SkinException(name + ".png is over " + MAX_BYTES / 1024 + " KB");
 		} catch (IOException e) {
 			throw new SkinException("Could not read " + name + ".png: " + e.getMessage());
 		}
@@ -109,16 +118,33 @@ public final class Skins {
 		return new Skin.Image(sha1, slim);
 	}
 
-	private static void check(byte[] png) {
-		BufferedImage image;
-		try {
-			image = ImageIO.read(new ByteArrayInputStream(png));
-		} catch (IOException e) {
-			image = null;
+	/**
+	 * A PNG of {@link #SIZE} by {@link #SIZE}, its size read from the header before a pixel is
+	 * decoded: a small file can claim to be tens of thousands of pixels a side, and decoding it
+	 * first would ask for gigabytes.
+	 */
+	public static void check(byte[] png) {
+		if (png.length < PNG_SIGNATURE.length || !Arrays.equals(png, 0, PNG_SIGNATURE.length, PNG_SIGNATURE, 0, PNG_SIGNATURE.length)) {
+			throw new SkinException("That is not a PNG image");
 		}
-		if (image == null) throw new SkinException("That is not a PNG image");
-		if (image.getWidth() != 64 || image.getHeight() != 64) {
-			throw new SkinException("A skin is 64x64; that image is " + image.getWidth() + "x" + image.getHeight());
+		Iterator<ImageReader> readers = ImageIO.getImageReadersByFormatName("png");
+		if (!readers.hasNext()) throw new SkinException("This server cannot read PNG images");
+		ImageReader reader = readers.next();
+		// In memory, never ImageIO's file cache.
+		try (ImageInputStream in = new MemoryCacheImageInputStream(new ByteArrayInputStream(png))) {
+			reader.setInput(in, true, true);
+			int width = reader.getWidth(0);
+			int height = reader.getHeight(0);
+			if (width != SIZE || height != SIZE) {
+				throw new SkinException("A skin is " + SIZE + "x" + SIZE + "; that image is " + width + "x" + height);
+			}
+			reader.read(0);
+		} catch (SkinException e) {
+			throw e;
+		} catch (IOException | RuntimeException e) {
+			throw new SkinException("That is not a PNG image");
+		} finally {
+			reader.dispose();
 		}
 	}
 

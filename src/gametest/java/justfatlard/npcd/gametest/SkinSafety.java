@@ -1,17 +1,25 @@
 package justfatlard.npcd.gametest;
 
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
+import java.nio.ByteBuffer;
+import java.util.zip.CRC32;
+import javax.imageio.ImageIO;
 import justfatlard.npcd.SkinFetch;
+import justfatlard.npcd.Skins;
 import justfatlard.pandorical.gametest.Smoke;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
 /**
- * What a player's skin URL can reach, held to the readme: no address on the server's own machine
- * or network, carrier-grade NAT included, however it is written. Nothing here goes out on the
- * network: every address is a literal.
+ * What a player's skin URL can reach and what image the server will decode, held to the readme:
+ * no address on the server's own machine or network, carrier-grade NAT included, however it is
+ * written, and no image that is not a 64x64 PNG, judged by its header before a pixel is decoded.
+ * Nothing here goes out on the network: every address is a literal.
  */
 public final class SkinSafety implements FabricClientGameTest {
 
@@ -34,6 +42,23 @@ public final class SkinSafety implements FabricClientGameTest {
 		check(!SkinFetch.isPublic(mapped(127, 0, 0, 1)), "a v4-mapped loopback address is let through");
 		check(!SkinFetch.isPublic(mapped(100, 64, 0, 1)), "a v4-mapped carrier-grade NAT address is let through");
 		check(SkinFetch.isPublic(mapped(1, 1, 1, 1)), "a v4-mapped public address is refused");
+
+		byte[] skin = png(Skins.SIZE, Skins.SIZE);
+		Skins.check(skin);
+		refuses(png(32, 32), "64x64", "a 32x32 image was taken for a skin");
+		// A file of a few hundred bytes whose header claims 60000 pixels a side: refused by its size, never decoded.
+		refuses(claiming(skin, 60_000, 60_000), "60000x60000", "an image claiming 60000x60000 was not refused by its header");
+		refuses(new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0, 0, 0, 0, 0, 0}, "not a PNG", "a JPEG header was taken for a PNG");
+	}
+
+	private static void refuses(byte[] image, String saying, String failure) {
+		try {
+			Skins.check(image);
+		} catch (Skins.SkinException e) {
+			check(e.getMessage().contains(saying), failure + " (refused instead with: " + e.getMessage() + ")");
+			return;
+		}
+		throw new AssertionError(failure);
 	}
 
 	private static InetAddress literal(String address) {
@@ -57,6 +82,29 @@ public final class SkinSafety implements FabricClientGameTest {
 		} catch (UnknownHostException e) {
 			throw new AssertionError(e);
 		}
+	}
+
+	private static byte[] png(int width, int height) {
+		try {
+			ByteArrayOutputStream out = new ByteArrayOutputStream();
+			ImageIO.write(new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB), "png", out);
+			return out.toByteArray();
+		} catch (IOException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	/** The same PNG with its IHDR rewritten to claim another size, its CRC made good so only the size is wrong. */
+	private static byte[] claiming(byte[] png, int width, int height) {
+		byte[] copy = png.clone();
+		ByteBuffer buffer = ByteBuffer.wrap(copy);
+		// Signature (8), IHDR length (4), "IHDR" (4), then width and height.
+		buffer.putInt(16, width);
+		buffer.putInt(20, height);
+		CRC32 crc = new CRC32();
+		crc.update(copy, 12, 4 + 13);
+		buffer.putInt(12 + 4 + 13, (int) crc.getValue());
+		return copy;
 	}
 
 	private static void check(boolean condition, String failure) {
