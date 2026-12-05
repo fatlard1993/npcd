@@ -3,6 +3,9 @@
 		"Characters in any skin or model that walk, talk and answer a click, scripted by commands or other mods."
 	],
 	"versions": {
+		"0.1.1": [
+			"Describes itself in one shorter line of what it adds."
+		],
 		"0.1.0": [
 			"NPCs: made with /npc by ops and players they grant, dressed in any skin and, on Pandorical clients, any model, and told to walk, follow, look, talk, wait, swing and pose, now or one after another."
 		]
