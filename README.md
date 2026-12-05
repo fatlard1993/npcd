@@ -55,7 +55,7 @@ This puts an NPC called `guide` where you stand, facing you. The handle (`guide`
 | `/npc guide arms slim` / `wide` | Three-pixel or four-pixel arms, for an image skin |
 | `/npc guide equip <slot>` | What is in your hand, moved onto it: `head`, `chest`, `legs`, `feet`, `mainhand`, `offhand`. An empty hand takes the slot off and gives it back |
 
-Vanilla clients see an image skin as the default skin. A URL must be a plain address on the open internet. The server does not fetch from its own machine or network, does not follow redirects, and reads nothing over 64 KB.
+Vanilla clients see an image skin as the default skin. A URL must be a plain address on the open internet. The server does not fetch from its own machine or any network it sits on, a carrier-grade NAT or tailnet range included, does not follow redirects, and reads nothing over 64 KB.
 
 **Models.** Any entity model a mod on the server ships, in Pandorical's model format, can be worn:
 

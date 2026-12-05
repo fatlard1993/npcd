@@ -4,17 +4,11 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.InetAddress;
 import java.net.URI;
-import java.net.UnknownHostException;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.time.Duration;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.Set;
@@ -24,6 +18,7 @@ import javax.imageio.ImageIO;
 import justfatlard.pandorical.api.PandoricalApi;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.Util;
 import net.minecraft.world.level.storage.LevelResource;
 
 /**
@@ -32,20 +27,14 @@ import net.minecraft.world.level.storage.LevelResource;
  *
  * <p>An image arrives from a URL or from {@code config/npcd/skins/<name>.png}, which is where an
  * op puts skins for players to choose from. Either way it must be a 64x64 PNG, the layout every
- * skin since 1.8 uses; nothing larger than {@link #MAX_BYTES} is read.
+ * skin since 1.8 uses; nothing larger than {@link #MAX_BYTES} is read. A URL is fetched by
+ * {@link SkinFetch}.
  */
 public final class Skins {
 	private Skins() {}
 
 	static final int MAX_BYTES = 64 * 1024;
-	private static final Duration TIMEOUT = Duration.ofSeconds(8);
 	private static final Pattern FILE_NAME = Pattern.compile("[a-z0-9_.-]{1,64}");
-
-	private static final HttpClient HTTP = HttpClient.newBuilder()
-		.connectTimeout(TIMEOUT)
-		// A redirect would skip the private-address check.
-		.followRedirects(HttpClient.Redirect.NEVER)
-		.build();
 
 	/** The images handed to Pandorical in this server's life; it keeps them until it stops. */
 	private static final Set<String> SENT = new HashSet<>();
@@ -103,39 +92,8 @@ public final class Skins {
 			return CompletableFuture.failedFuture(new SkinException("Only http and https skin URLs are fetched"));
 		}
 		if (uri.getHost() == null) return CompletableFuture.failedFuture(new SkinException("That URL names no host"));
-		HttpRequest request = HttpRequest.newBuilder(uri).timeout(TIMEOUT).GET().build();
-		return CompletableFuture.runAsync(() -> refusePrivate(uri.getHost()))
-			.thenCompose(ignored -> HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream()))
-			.thenApply(response -> {
-			if (response.statusCode() != 200) throw new SkinException("The URL answered " + response.statusCode());
-			try (InputStream body = response.body()) {
-				byte[] png = body.readNBytes(MAX_BYTES + 1);
-				if (png.length > MAX_BYTES) throw new SkinException("The image is over " + MAX_BYTES / 1024 + " KB");
-				return keep(server, png, slim);
-			} catch (IOException e) {
-				throw new SkinException("Could not read the image: " + e.getMessage());
-			}
-		});
-	}
-
-	/**
-	 * Players who are not ops can name a URL, and the server fetches it: never let that reach the
-	 * server's own machine or network.
-	 */
-	private static void refusePrivate(String host) {
-		InetAddress[] addresses;
-		try {
-			addresses = InetAddress.getAllByName(host);
-		} catch (UnknownHostException e) {
-			throw new SkinException("No such host: " + host);
-		}
-		for (InetAddress address : addresses) {
-			if (address.isLoopbackAddress() || address.isSiteLocalAddress() || address.isLinkLocalAddress()
-				|| address.isAnyLocalAddress() || address.isMulticastAddress()
-				|| (address.getAddress().length == 16 && (address.getAddress()[0] & 0xFE) == 0xFC)) {
-				throw new SkinException("Skins are not fetched from private addresses");
-			}
-		}
+		// Players who are not ops can name a URL: SkinFetch keeps it off the server's own machine and network.
+		return CompletableFuture.supplyAsync(() -> keep(server, SkinFetch.get(uri, MAX_BYTES), slim), Util.ioPool());
 	}
 
 	private static Skin.Image keep(MinecraftServer server, byte[] png, boolean slim) {
