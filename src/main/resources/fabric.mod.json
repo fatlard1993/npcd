@@ -3,7 +3,7 @@
 	"id": "npcd-justfatlard",
 	"version": "${version}",
 	"name": "NPCs",
-	"description": "Characters in any skin or model that walk, talk and answer a click, scripted by commands or other mods",
+	"description": "Characters in any skin or model that walk and talk, scripted by commands or other mods",
 	"authors": [
 		"justfatlard"
 	],
