@@ -42,7 +42,7 @@ This puts an NPC called `guide` where you stand, facing you. The handle (`guide`
 /npc guide name The Guide
 ```
 
-`/npc list` lists the NPCs you can direct and where they are. One whose chunk is not loaded is shown grey, with where it was last seen. `/npc guide info` says more about one. `/npc guide remove` takes it away for good.
+`/npc list` lists the NPCs you can direct and where they are. One whose chunk is not loaded is shown grey, with where it was last seen. `/npc guide info` says more about one. `/npc guide tp <pos>` moves it there at once. `/npc guide remove` takes it away for good.
 
 ## Dressing It
 
@@ -108,7 +108,7 @@ Each of these drops whatever the NPC was doing and does this now. Put `then` in 
 | `run <command>` | Runs a command as the NPC, at op level, with `@s` the NPC. Ops only |
 | `stop` | Drops everything and stands still |
 
-A walk with no way there, or one stuck for three tries, is given up and the queue goes on. You are told when that happens. With nothing to do, an NPC watches the nearest player within 8 blocks. `/npc guide watch off` stops that.
+A walk with no way there, or one stuck for three tries, is given up and the queue goes on. You are told when that happens. With nothing to do, an NPC watches the nearest player within 8 blocks. `/npc guide watch off` stops that, and `watch on` brings it back.
 
 The queue is not saved. After a restart, or when the chunk unloads, the NPC stands where it was with nothing to do. A function that should keep it busy starts it again.
 
@@ -144,32 +144,7 @@ A command an op set runs at op level. One set by anyone else runs with only what
 
 ## For Other Mods
 
-`justfatlard.npcd.Npcd` makes and finds NPCs, and has two events. `Npc` is the NPC itself. `Task` is one step of what it does.
-
-```java
-Npc guide = Npcd.create(level, pos, 0F, "guide", null);
-guide.setShownName(Component.literal("The Guide"));
-guide.setSkin(new Skin.OfPlayer("Notch"));
-guide.setModel(Identifier.parse("mymod:wizard"), null, 1F);
-
-guide.then(Task.walk(door));
-guide.then(Task.say(Component.literal("This way.")))
-    .thenRun(() -> openTheDoor());
-
-Npcd.INTERACT.register((npc, player) -> {
-    if (!npc.getHandle().equals("guide")) return InteractionResult.PASS;
-    npc.now(Task.lookAt(player));
-    return InteractionResult.SUCCESS;
-});
-```
-
-- **`now(task)`** drops what it was doing and does this. **`then(task)`** queues it. Both return a `CompletableFuture<Boolean>`: `true` when the task finished, `false` when it failed or was dropped (`task.wasDropped()` tells which).
-- **`Task.call(npc -> ...)`** runs your own code at its place in the queue. Extend `Task` for something that takes time: `start`, `tick` until `DONE` or `FAILED`, and `stop` if it is dropped.
-- **`Npcd.INTERACT`** hears a right-click before the NPC's own clicks do. Return anything but `PASS` to answer it yourself.
-- **`Npcd.LOAD`** hears an NPC come into the world, made or loaded with its chunk. Its queue is empty then, so this is where a mod picks a script back up.
-- **`Npcd.find(server, handle)`** gives a loaded NPC. **`Npcd.where(server, handle)`** says where any NPC is or was last seen.
-
-Compile against it with `compileOnly`, and depend on `npcd-justfatlard` in your `fabric.mod.json`.
+Other mods can make NPCs and script them from code. The API is in [DEVELOPMENT.md](DEVELOPMENT.md).
 
 ## Installation
 

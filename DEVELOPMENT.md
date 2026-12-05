@@ -26,6 +26,35 @@ Compiles against Pandorical's working tree as a subproject.
 
 `MannequinAccess` reaches the mannequin's private `setHideDescription`, to take the "NPC" line from under the name.
 
+## The API for other mods
+
+`justfatlard.npcd.Npcd` makes and finds NPCs, and has two events. `Npc` is the NPC itself. `Task` is one step of what it does.
+
+```java
+Npc guide = Npcd.create(level, pos, 0F, "guide", null);
+guide.setShownName(Component.literal("The Guide"));
+guide.setSkin(new Skin.OfPlayer("Notch"));
+guide.setModel(Identifier.parse("mymod:wizard"), null, 1F);
+
+guide.then(Task.walk(door));
+guide.then(Task.say(Component.literal("This way.")))
+    .thenRun(() -> openTheDoor());
+
+Npcd.INTERACT.register((npc, player) -> {
+    if (!npc.getHandle().equals("guide")) return InteractionResult.PASS;
+    npc.now(Task.lookAt(player));
+    return InteractionResult.SUCCESS;
+});
+```
+
+- **`now(task)`** drops what it was doing and does this. **`then(task)`** queues it. Both return a `CompletableFuture<Boolean>`: `true` when the task finished, `false` when it failed or was dropped (`task.wasDropped()` tells which).
+- **`Task.call(npc -> ...)`** runs your own code at its place in the queue. Extend `Task` for something that takes time: `start`, `tick` until `DONE` or `FAILED`, and `stop` if it is dropped.
+- **`Npcd.INTERACT`** hears a right-click before the NPC's own clicks do. Return anything but `PASS` to answer it yourself.
+- **`Npcd.LOAD`** hears an NPC come into the world, made or loaded with its chunk. Its queue is empty then, so this is where a mod picks a script back up.
+- **`Npcd.find(server, handle)`** gives a loaded NPC. **`Npcd.where(server, handle)`** says where any NPC is or was last seen.
+
+Compile against it with `compileOnly`, and depend on `npcd-justfatlard` in your `fabric.mod.json`.
+
 ## Tests
 
 ```
