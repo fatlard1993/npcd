@@ -107,6 +107,15 @@ public final class Skins {
 		return CompletableFuture.supplyAsync(() -> keep(server, SkinFetch.get(uri, MAX_BYTES), slim), Util.ioPool());
 	}
 
+	/**
+	 * A skin image a mod ships, kept under the world as any other: a guide in a mod's own clothes.
+	 * Checked as an uploaded one is. Runs on the calling thread.
+	 */
+	public static Skin.Image fromBytes(MinecraftServer server, byte[] png, boolean slim) throws SkinException {
+		if (png.length > MAX_BYTES) throw new SkinException("The skin is over " + MAX_BYTES / 1024 + " KB");
+		return keep(server, png, slim);
+	}
+
 	private static Skin.Image keep(MinecraftServer server, byte[] png, boolean slim) {
 		check(png);
 		String sha1 = sha1(png);
