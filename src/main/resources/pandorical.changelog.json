@@ -3,6 +3,12 @@
 		"Characters in any skin or model that walk, talk and answer a click, scripted by commands or other mods."
 	],
 	"versions": {
+		"0.1.2": [
+			"Builds against Fabric API 0.168.0 and Loader 0.20.1, the suite's pin.",
+			"A skin url is fetched from the very address that was checked, so a name that changes its answer cannot reach the server's own network, and carrier-grade nat and tailnet addresses are refused.",
+			"A skin image's size is read from its header before it is decoded, so a small file claiming to be enormous is refused instead of eating the server's memory, and only a png is taken.",
+			"A fetched skin is written to a temporary file and moved into place, so a crash mid-write never leaves a torn image the npc wears forever."
+		],
 		"0.1.1": [
 			"Describes itself in one shorter line of what it adds."
 		],
