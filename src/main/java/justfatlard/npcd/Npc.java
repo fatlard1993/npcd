@@ -224,6 +224,8 @@ public class Npc extends Mannequin {
 
 		InteractionResult answered = Npcd.INTERACT.invoker().interact(this, clicker);
 		if (answered != InteractionResult.PASS) return answered;
+		// Its program's on click, when it has one for what the player holds, before the lines it was given to say.
+		if (program != null && runner != null && runner.clicked(program, clicker)) return InteractionResult.SUCCESS;
 		if (clicks.isEmpty()) return InteractionResult.PASS;
 		for (Click click : clicks) {
 			if (!click.command()) {

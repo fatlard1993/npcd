@@ -23,7 +23,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * On a stone floor in the sky: an NPC made through the API walks around a wall to the far side,
  * a dropped walk is told apart from a failed one, a click says its line, a handle cannot be had
- * twice, a player's blow does not hurt it, and its skin is its profile.
+ * twice, a player's blow does not hurt it, and its skin is its profile. It runs the golems' programs, and a
+ * program's on click asks the player who clicked on the dialog screen and hands over what it holds.
  */
 public final class NpcBehaviour implements FabricClientGameTest {
 
@@ -136,7 +137,56 @@ public final class NpcBehaviour implements FabricClientGameTest {
 					+ porter[0].getProgramFailure());
 				Npcd.remove(porter[0]);
 			});
+
+			// A program's on click: the player is asked on the dialog screen, and Yes hands over the bread it holds.
+			Npc[] baker = new Npc[1];
+			session.onServer(server -> {
+				ServerLevel level = (ServerLevel) session.player().level();
+				ServerPlayer player = session.player();
+				player.teleportTo(floor[0].getX() + 1.5, floor[0].getY() + 1, floor[0].getZ() + 1.5);
+				player.getInventory().clearContent();
+				baker[0] = Npcd.create(level, Vec3.atBottomCenterOf(floor[0].offset(3, 1, 1)), 0F, "baker", null);
+				baker[0].setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.BREAD));
+				var parsed = baker[0].runProgram(String.join("\n", "on click", "ask Want some Bread?", "choice Yes", "say Here you go.",
+					"put bread into clicker", "choice No", "say Suit yourself.", "end", "end"));
+				check(parsed.ok(), "an on click did not parse for an NPC: " + parsed.problems());
+			});
+			session.waitTicks(5);
+			session.onServer(server -> check(baker[0].interact(session.player(), InteractionHand.MAIN_HAND, baker[0].position()) == InteractionResult.SUCCESS,
+				"an NPC with an on click did not take the click"));
+			int asked = 0;
+			for (; asked < 20 && !dialogOpen(session); asked++) session.waitTicks(5);
+			check(dialogOpen(session), "an NPC's ask opened no dialog");
+			session.onServer(server -> {
+				ServerPlayer player = session.player();
+				String screen = justfatlard.pandorical.api.PandoricalApi.screensImpl().openScreenId(player.getUUID());
+				justfatlard.pandorical.api.PandoricalApi.screensImpl().handleAction(player,
+					new justfatlard.pandorical.protocol.ScreenActionC2S(screen, "answer:0", "click", java.util.Map.of()));
+			});
+			int handed = 0;
+			for (; handed < 40 && !hasBread(session); handed++) session.waitTicks(5);
+			System.out.println("[npcd test] asked on click, and handed the bread over " + handed * 5 + " ticks after Yes");
+			session.onServer(server -> {
+				check(hasBread(session), "Yes did not get the player the bread; the NPC's last run stopped at " + baker[0].getProgramFailure());
+				check(baker[0].getMainHandItem().isEmpty(), "the NPC still holds its bread");
+				Npcd.remove(baker[0]);
+			});
 		});
+	}
+
+	private static boolean dialogOpen(Smoke.Session session) {
+		boolean[] open = new boolean[1];
+		session.onServer(server -> {
+			String screen = justfatlard.pandorical.api.PandoricalApi.screensImpl().openScreenId(session.player().getUUID());
+			open[0] = screen != null && screen.startsWith("pandorical_dialog:");
+		});
+		return open[0];
+	}
+
+	private static boolean hasBread(Smoke.Session session) {
+		boolean[] has = new boolean[1];
+		session.onServer(server -> has[0] = session.player().getInventory().countItem(Items.BREAD) == 1);
+		return has[0];
 	}
 
 	private static boolean holds(Smoke.Session session, BlockPos chest) {
