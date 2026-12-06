@@ -123,7 +123,7 @@ An NPC can run a program, round and round: the same programs [Copper Golem Worke
 /npc porter program clear
 ```
 
-Steps go between `;`. The language is the golem's own: `take`, `put`, `pick up`, `throw toward`, `use`, `use on`, `break`, `place`, `place on`, `walk to`, `look at`, `wait`, `repeat` and `if` with their `end`, and `when powered` or `while powered` to run on a signal. Copper Golem Workers' readme has the whole language. An NPC also has a step a golem does not, `say <words>`, said in chat to everyone within 32 blocks as it would say it by command. And it does not `sort`. A run that cannot go on stops, puts back what it was carrying, and goes home (where it was given the program) to start over. `/npc porter program` says which step stopped it and why.
+Steps go between `;`. The language is the golem's own: `take`, `put`, `pick up`, `throw toward`, `use`, `use on`, `break`, `place`, `place on`, `walk to`, `look at`, `wait`, `repeat` and `if` with their `end`, and `when powered` or `while powered` to run on a signal. Copper Golem Workers' readme has the whole language. An NPC also has a step a golem does not, `say <words>`, said in chat to everyone within 32 blocks as it would say it by command. And it does not `sort`. `on click`, `ask` and `choice` are for [answering a click](#answering-a-click). A run that cannot go on stops, puts back what it was carrying, and goes home (where it was given the program) to start over. `/npc porter program` says which step stopped it and why.
 
 An NPC works with its maker's rights. It opens and breaks only what they could. A container named to a key stays shut to it. So does a chest or door locked against its maker with Chest Utils or More Doors, and a block someone else glued with Kragle. An NPC an op made belongs to nobody. It opens only what is open to everyone and breaks nothing anyone has locked: an op's NPC is not a key to the server.
 
@@ -141,6 +141,14 @@ Tasks come first. Tell an NPC running a program to walk somewhere or say somethi
 A right-click runs everything set, in order. `say` speaks to the player who clicked, and to nobody else. `run` runs a command as the player who clicked, so `@s` is them, from where the NPC stands.
 
 A command an op set runs at op level. One set by anyone else runs with only what every player may do. A player cannot leave a trap for an op to click.
+
+A program can answer a click instead, with lines of its own and a question on the player's screen:
+
+```
+/npc baker program set on click; look at clicker; ask Want some Bread?; choice Yes; say Here you go.; give bread to clicker; choice No; say Suit yourself.; end; end
+```
+
+`on click` runs the lines down to its `end` when a player right-clicks, `on click with <item>` only for one holding that, and the program carries on from the top after. Inside, `clicker` is the player who clicked: `look at clicker`, `take <item> from clicker` for a payment, `give <item> to clicker` to hand over what the NPC holds, `if clicker holding <item>`. `ask <words>` shows the question on Pandorical's dialog screen with a button for each `choice` down to its `end`, and runs the lines under the one pressed. A program with an `on click` for what the player holds answers before the clicks set above; one without leaves them to answer. Copper Golem Workers' readme has the whole of it, under Clicks and Questions.
 
 ## For Other Mods
 

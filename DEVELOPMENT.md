@@ -50,7 +50,8 @@ Npcd.INTERACT.register((npc, player) -> {
 
 - **`now(task)`** drops what it was doing and does this. **`then(task)`** queues it. Both return a `CompletableFuture<Boolean>`: `true` when the task finished, `false` when it failed or was dropped (`task.wasDropped()` tells which).
 - **`Task.call(npc -> ...)`** runs your own code at its place in the queue. Extend `Task` for something that takes time: `start`, `tick` until `DONE` or `FAILED`, and `stop` if it is dropped.
-- **`Npcd.INTERACT`** hears a right-click before the NPC's own clicks do. Return anything but `PASS` to answer it yourself.
+- **`Npcd.INTERACT`** hears a right-click before the NPC's own clicks do. Return anything but `PASS` to answer it yourself. After it come the program's `on click` lines, if one matches what the player holds, then the clicks set by command.
+- **`Skins.fromBytes(server, png, slim)`** keeps a skin image a mod ships in its jar, checked as an uploaded one is, for `npc.setSkin(...)`: PvP Dimensions' demo guides wear their mod's this way.
 - **`Npcd.LOAD`** hears an NPC come into the world, made or loaded with its chunk. Its queue is empty then, so this is where a mod picks a script back up.
 - **`Npcd.find(server, handle)`** gives a loaded NPC. **`Npcd.where(server, handle)`** says where any NPC is or was last seen.
 
