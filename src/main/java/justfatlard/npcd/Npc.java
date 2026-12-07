@@ -82,6 +82,7 @@ public class Npc extends Mannequin {
 	private @Nullable Identifier model;
 	private @Nullable Identifier modelTexture;
 	private float modelScale = 1F;
+	private @Nullable EntityType<?> disguise;
 	private boolean lookAtPlayers = true;
 	private final List<Click> clicks = new ArrayList<>();
 
@@ -176,6 +177,38 @@ public class Npc extends Mannequin {
 		return model;
 	}
 
+	/**
+	 * Draw it, on Pandorical clients, as another kind of mob: a pillager, a villager, a skeleton, the
+	 * game's own body walking and swinging as the NPC does, holding what it holds, at the mob's own
+	 * size. Over a model, the disguise is drawn. Vanilla clients keep seeing the skin.
+	 *
+	 * @throws IllegalArgumentException for a kind that is not a mob (a boat, an arrow, a player)
+	 */
+	public void setDisguise(EntityType<?> as) {
+		if (!disguisable(level(), as)) throw new IllegalArgumentException(EntityType.getKey(as) + " is not a mob an NPC can be drawn as");
+		this.disguise = as;
+		applyLook();
+	}
+
+	public void clearDisguise() {
+		this.disguise = null;
+		applyLook();
+	}
+
+	public @Nullable EntityType<?> getDisguise() {
+		return disguise;
+	}
+
+	/** A living kind the game can make on its own: a player or a mannequin cannot stand in for another. */
+	static boolean disguisable(net.minecraft.world.level.Level level, EntityType<?> as) {
+		if (as == net.minecraft.world.entity.EntityTypes.PLAYER || as == net.minecraft.world.entity.EntityTypes.MANNEQUIN) return false;
+		Entity made = as.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+		if (made == null) return false;
+		boolean living = made instanceof net.minecraft.world.entity.LivingEntity;
+		made.discard();
+		return living;
+	}
+
 	/** Pushes the look to clients. Pandorical forgets per-entity models on unload, so this runs on every load. */
 	void applyLook() {
 		if (!loaded || !(level() instanceof ServerLevel level)) return;
@@ -184,6 +217,8 @@ public class Npc extends Mannequin {
 		entityData.set(DATA_PROFILE, skin.profile());
 		if (model != null) PandoricalApi.entityModels().set(this, model, modelTexture, modelScale);
 		else PandoricalApi.entityModels().clear(this);
+		if (disguise != null) PandoricalApi.disguises().set(this, disguise);
+		else PandoricalApi.disguises().clear(this);
 	}
 
 	void setLoaded(boolean loaded) {
@@ -509,6 +544,7 @@ public class Npc extends Mannequin {
 		npcd.storeNullable("model", Identifier.CODEC, model);
 		npcd.storeNullable("model_texture", Identifier.CODEC, modelTexture);
 		npcd.putFloat("model_scale", modelScale);
+		npcd.storeNullable("disguise", Identifier.CODEC, disguise == null ? null : EntityType.getKey(disguise));
 		npcd.putBoolean("look_at_players", lookAtPlayers);
 		ValueOutput.TypedOutputList<Click> saved = npcd.list("clicks", Click.CODEC);
 		for (Click click : clicks) saved.add(click);
@@ -530,6 +566,7 @@ public class Npc extends Mannequin {
 		modelTexture = npcd.read("model_texture", Identifier.CODEC).orElse(null);
 		modelScale = npcd.getFloatOr("model_scale", 1F);
 		if (!(modelScale > 0F)) modelScale = 1F;
+		disguise = npcd.read("disguise", Identifier.CODEC).flatMap(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE::getOptional).orElse(null);
 		lookAtPlayers = npcd.getBooleanOr("look_at_players", true);
 		clicks.clear();
 		npcd.listOrEmpty("clicks", Click.CODEC).forEach(clicks::add);

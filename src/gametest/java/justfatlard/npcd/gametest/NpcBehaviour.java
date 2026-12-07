@@ -151,7 +151,23 @@ public final class NpcBehaviour implements FabricClientGameTest {
 					"put bread into clicker", "choice No", "say Suit yourself.", "end", "end"));
 				check(parsed.ok(), "an on click did not parse for an NPC: " + parsed.problems());
 			});
+			// Drawn as a villager, by command: a boat is refused, and the villager stays.
+			// From the server's own source: /npc wants a player allowed to make NPCs, and the test's is not.
+			session.onServer(server -> {
+				server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "npc baker disguise minecraft:villager");
+				server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "npc baker disguise minecraft:oak_boat");
+			});
 			session.waitTicks(5);
+			session.onServer(server -> check(justfatlard.pandorical.api.PandoricalApi.disguises().get(baker[0]) == net.minecraft.world.entity.EntityTypes.VILLAGER,
+				"the baker is disguised as " + justfatlard.pandorical.api.PandoricalApi.disguises().get(baker[0])));
+			int bakerId = baker[0].getId();
+			String drawnAs = session.context().computeOnClient(client -> {
+				var entity = client.level.getEntity(bakerId);
+				return entity == null ? "nothing, not on the client"
+					: net.minecraft.world.entity.EntityType.getKey(client.getEntityRenderDispatcher().extractEntity(entity, 1F).entityType).toString();
+			});
+			check(drawnAs.equals("minecraft:villager"), "the baker is drawn as " + drawnAs);
+			System.out.println("[npcd test] the baker is drawn as a villager, and a boat was refused");
 			session.onServer(server -> check(baker[0].interact(session.player(), InteractionHand.MAIN_HAND, baker[0].position()) == InteractionResult.SUCCESS,
 				"an NPC with an on click did not take the click"));
 			int asked = 0;

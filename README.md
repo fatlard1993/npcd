@@ -69,6 +69,16 @@ Vanilla clients see an image skin as the default skin. A URL must be a plain add
 
 The number scales how big it is drawn, not what can be hit. `wearing` puts another texture on the model, and `wearing skin` puts on the NPC's own image skin. A model with the player's parts (`head`, `body`, `right_arm`, `left_arm`, `right_leg`, `left_leg`) walks and swings its arms like the player does. A model without them is drawn standing still.
 
+**Disguises.** An NPC can be drawn as any mob in the game instead:
+
+```
+/npc guide disguise minecraft:pillager
+/npc guide disguise minecraft:villager
+/npc guide disguise reset
+```
+
+It walks, looks and swings as that mob, at that mob's size, holding what the NPC holds, with its name over it. Only the look changes: what can be hit, what it does and how it sounds stay the NPC's. A disguise is drawn over a model. Players need Pandorical on their client to see either; anyone without it sees the skin.
+
 ## Telling It What To Do
 
 ```

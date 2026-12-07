@@ -102,6 +102,7 @@ public final class NpcCommands {
 			.then(Commands.literal("slim").executes(context -> arms(context, true)))
 			.then(Commands.literal("wide").executes(context -> arms(context, false))));
 		npc.then(model());
+		npc.then(disguise());
 		npc.then(Commands.literal("equip")
 			.then(Commands.argument("slot", StringArgumentType.word())
 				.suggests((context, builder) -> SharedSuggestionProvider.suggest(SLOTS, builder))
@@ -322,6 +323,25 @@ public final class NpcCommands {
 	}
 
 	private enum Texture { OWN, SKIN, NAMED }
+
+	private static ArgumentBuilder<CommandSourceStack, ?> disguise() {
+		return Commands.literal("disguise")
+			.then(Commands.literal("reset").executes(context -> {
+				npc(context).clearDisguise();
+				return 1;
+			}))
+			.then(Commands.argument("mob", IdentifierArgument.id())
+				.suggests((context, builder) -> SharedSuggestionProvider.suggestResource(
+					net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.keySet(), builder))
+				.executes(context -> {
+					Npc npc = npc(context);
+					Identifier id = IdentifierArgument.getId(context, "mob");
+					var as = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getOptional(id);
+					if (as.isEmpty() || !Npc.disguisable(npc.level(), as.get())) throw failure(id + " is not a mob an NPC can be drawn as");
+					npc.setDisguise(as.get());
+					return 1;
+				}));
+	}
 
 	private static int model(CommandContext<CommandSourceStack> context, Texture which, float scale) throws CommandSyntaxException {
 		Npc npc = npc(context);
