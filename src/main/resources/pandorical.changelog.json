@@ -3,6 +3,10 @@
 		"Characters in any skin or model that walk, talk and answer a click, scripted by commands or other mods."
 	],
 	"versions": {
+		"0.1.4": [
+			"An NPC can be drawn as any mob.",
+			"Needs Pandorical 15.45.1, for disguises."
+		],
 		"0.1.3": [
 			"An NPC's program says what a click does.",
 			"A mod can hand an NPC a skin from its own jar."
