@@ -323,7 +323,7 @@ public class Npc extends Mannequin {
 		float pitch = (float) -(Mth.atan2(dy, Math.sqrt(dx * dx + dz * dz)) * Mth.RAD_TO_DEG);
 		setYRot(yaw);
 		setYHeadRot(yaw);
-		setXRot(Mth.clamp(pitch, -90F, 90F));
+		setXRot(Math.clamp(pitch, -90F, 90F));
 	}
 
 	/** Runs a command from where the NPC stands, as {@code executor}, with {@code permissions}. */

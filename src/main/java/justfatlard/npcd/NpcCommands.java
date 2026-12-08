@@ -1,10 +1,10 @@
 package justfatlard.npcd;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.DoubleArgumentType;
-import com.mojang.brigadier.arguments.FloatArgumentType;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.DoubleArgument;
+import net.minecraft.commands.arguments.FloatArgument;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
@@ -22,7 +22,6 @@ import justfatlard.pandorical.program.Program;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
@@ -37,6 +36,12 @@ import net.minecraft.world.entity.Pose;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
+import net.minecraft.commands.suggestions.SuggestionProviders;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.server.permissions.Permissions;
+import net.minecraft.commands.CommandPermissionLevels;
+import com.mojang.brigadier.Command;
+import com.mojang.brigadier.tree.CommandNode;
 /**
  * {@code /npc}: make NPCs, dress them, and tell them what to do, now or after what they are doing.
  * Functions and command blocks drive NPCs through the same commands, which is how a datapack
@@ -68,33 +73,32 @@ public final class NpcCommands {
 			.describe("For players granted NPCs who are not ops; ops make as many as they like");
 	}
 
-	private static final SuggestionProvider<CommandSourceStack> HANDLES = (context, builder) -> {
-		CommandSourceStack source = context.getSource();
-		boolean op = Access.isOp(source);
-		ServerPlayer player = source.getPlayer();
-		return SharedSuggestionProvider.suggest(NpcIndex.of(source.getServer()).all().stream()
+	private static final SuggestionProvider<CommandSourceStack> HANDLES = SuggestionProviders.serverOnly((server, context, builder) -> {
+		ServerPlayer player = context.getSource().entity() instanceof ServerPlayer p ? p : null;
+		boolean op = player != null ? Access.isOp(player) : context.getSource().permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
+		return SuggestionContext.suggest(NpcIndex.of(server).all().stream()
 			.filter(entry -> op || player != null && entry.owner().filter(player.getUUID()::equals).isPresent())
 			.map(NpcIndex.Entry::handle)
 			.toList(), builder);
-	};
+	});
 
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-		LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("npc").requires(Access::mayCreate);
+		LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("npc");
 
 		root.then(Commands.literal("create")
-			.then(Commands.argument("handle", StringArgumentType.word()).executes(NpcCommands::create)));
+			.then(Commands.argument("handle", StringArgument.word()).executes(NpcCommands::create)));
 		root.then(Commands.literal("list").executes(NpcCommands::list));
 		root.then(Commands.literal("skins").executes(NpcCommands::skins));
-		root.then(Commands.literal("grant").requires(Access::isOp)
+		root.then(Commands.literal("grant").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 			.then(Commands.argument("player", EntityArgument.player()).executes(context -> grant(context, true))));
-		root.then(Commands.literal("revoke").requires(Access::isOp)
+		root.then(Commands.literal("revoke").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 			.then(Commands.argument("player", EntityArgument.player()).executes(context -> grant(context, false))));
 
-		RequiredArgumentBuilder<CommandSourceStack, String> npc = Commands.argument("npc", StringArgumentType.word()).suggests(HANDLES);
+		RequiredArgumentBuilder<CommandSourceStack, String> npc = Commands.argument("npc", StringArgument.word()).suggests(HANDLES);
 		npc.then(Commands.literal("info").executes(NpcCommands::info));
 		npc.then(Commands.literal("remove").executes(NpcCommands::remove));
 		npc.then(Commands.literal("name")
-			.then(Commands.argument("name", StringArgumentType.greedyString()).executes(NpcCommands::rename)));
+			.then(Commands.argument("name", StringArgument.greedyString()).executes(NpcCommands::rename)));
 		npc.then(Commands.literal("tp")
 			.then(Commands.argument("pos", Vec3Argument.vec3()).executes(NpcCommands::teleport)));
 		npc.then(skin());
@@ -104,8 +108,8 @@ public final class NpcCommands {
 		npc.then(model());
 		npc.then(disguise());
 		npc.then(Commands.literal("equip")
-			.then(Commands.argument("slot", StringArgumentType.word())
-				.suggests((context, builder) -> SharedSuggestionProvider.suggest(SLOTS, builder))
+			.then(Commands.argument("slot", StringArgument.word())
+				.suggests(SuggestionProviders.serverOnly((server, context, builder) -> SuggestionContext.suggest(SLOTS, builder)))
 				.executes(NpcCommands::equip)));
 		npc.then(Commands.literal("watch")
 			.then(Commands.literal("on").executes(context -> watch(context, true)))
@@ -123,14 +127,32 @@ public final class NpcCommands {
 		npc.then(then);
 
 		root.then(npc);
-		dispatcher.register(root);
+		// Who may make NPCs is npcd's own rule (ops, grants, the npcd.create permission), and 26.4's
+		// requires takes nothing but a permission level, so every command under /npc checks it itself.
+		dispatcher.register((LiteralArgumentBuilder<CommandSourceStack>) gated(root.build()));
+	}
+
+	/** This node and everything under it, with each command refusing a source that may not make NPCs. */
+	private static ArgumentBuilder<CommandSourceStack, ?> gated(CommandNode<CommandSourceStack> node) {
+		ArgumentBuilder<CommandSourceStack, ?> builder = node.createBuilder();
+		Command<CommandSourceStack> command = node.getCommand();
+		if (command != null) {
+			builder.executes(context -> {
+				if (!Access.mayCreate(context.getSource())) {
+					return fail(context.getSource(), "You may not make NPCs; an operator can /npc grant you");
+				}
+				return command.run(context);
+			});
+		}
+		for (CommandNode<CommandSourceStack> child : node.getChildren()) builder.then(gated(child));
+		return builder;
 	}
 
 	// ---- Making and finding ----
 
 	private static int create(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
 		CommandSourceStack source = context.getSource();
-		String handle = StringArgumentType.getString(context, "handle");
+		String handle = StringArgument.getString(context, "handle");
 		if (!Npcd.isValidHandle(handle) || RESERVED.contains(handle)) {
 			return fail(source, "A handle is up to 32 lower case letters, digits, _ and -, and not one of " + String.join(", ", RESERVED));
 		}
@@ -189,7 +211,7 @@ public final class NpcCommands {
 	/** The NPC named in the command, loaded, and one the source may direct. */
 	private static Npc npc(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
 		CommandSourceStack source = context.getSource();
-		String handle = StringArgumentType.getString(context, "npc");
+		String handle = StringArgument.getString(context, "npc");
 		Optional<Npc> found = Npcd.find(source.getServer(), handle);
 		if (found.isEmpty()) {
 			Optional<NpcIndex.Entry> entry = Npcd.where(source.getServer(), handle);
@@ -232,7 +254,7 @@ public final class NpcCommands {
 
 	private static int rename(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
 		Npc npc = npc(context);
-		npc.setShownName(Component.literal(StringArgumentType.getString(context, "name")));
+		npc.setShownName(Component.literal(StringArgument.getString(context, "name")));
 		return 1;
 	}
 
@@ -247,23 +269,23 @@ public final class NpcCommands {
 
 	private static ArgumentBuilder<CommandSourceStack, ?> skin() {
 		return Commands.literal("skin")
-			.then(Commands.literal("player").then(Commands.argument("name", StringArgumentType.word())
+			.then(Commands.literal("player").then(Commands.argument("name", StringArgument.word())
 				.executes(context -> {
-					npc(context).setSkin(new Skin.OfPlayer(StringArgumentType.getString(context, "name")));
+					npc(context).setSkin(new Skin.OfPlayer(StringArgument.getString(context, "name")));
 					return 1;
 				})))
-			.then(Commands.literal("file").then(Commands.argument("name", StringArgumentType.word())
-				.suggests((context, builder) -> SharedSuggestionProvider.suggest(Skins.curatedNames(), builder))
+			.then(Commands.literal("file").then(Commands.argument("name", StringArgument.word())
+				.suggests(SuggestionProviders.serverOnly((server, context, builder) -> SuggestionContext.suggest(Skins.curatedNames(), builder)))
 				.executes(context -> {
 					Npc npc = npc(context);
 					try {
-						npc.setSkin(Skins.fromCurated(context.getSource().getServer(), StringArgumentType.getString(context, "name"), slim(npc)));
+						npc.setSkin(Skins.fromCurated(context.getSource().getServer(), StringArgument.getString(context, "name"), slim(npc)));
 					} catch (Skins.SkinException e) {
 						return fail(context.getSource(), e.getMessage());
 					}
 					return 1;
 				})))
-			.then(Commands.literal("url").then(Commands.argument("url", StringArgumentType.greedyString())
+			.then(Commands.literal("url").then(Commands.argument("url", StringArgument.greedyString())
 				.executes(NpcCommands::skinFromUrl)))
 			.then(Commands.literal("reset").executes(context -> {
 				npc(context).setSkin(Skin.DEFAULT);
@@ -280,7 +302,7 @@ public final class NpcCommands {
 		CommandSourceStack source = context.getSource();
 		MinecraftServer server = source.getServer();
 		source.sendSuccess(() -> Component.literal("Fetching the skin for " + npc.getHandle() + "..."), false);
-		Skins.fromUrl(server, StringArgumentType.getString(context, "url"), slim(npc)).whenComplete((skin, error) -> server.execute(() -> {
+		Skins.fromUrl(server, StringArgument.getString(context, "url"), slim(npc)).whenComplete((skin, error) -> server.execute(() -> {
 			if (error != null) {
 				Throwable cause = error instanceof java.util.concurrent.CompletionException && error.getCause() != null ? error.getCause() : error;
 				source.sendFailure(Component.literal(cause instanceof Skins.SkinException ? cause.getMessage() : "Could not fetch the skin: " + cause.getMessage()));
@@ -309,17 +331,17 @@ public final class NpcCommands {
 			}))
 			.then(Commands.argument("model", IdentifierArgument.id())
 				.executes(context -> model(context, Texture.OWN, 1F))
-				.then(Commands.argument("scale", FloatArgumentType.floatArg(0.05F, 16F))
-					.executes(context -> model(context, Texture.OWN, FloatArgumentType.getFloat(context, "scale"))))
+				.then(Commands.argument("scale", FloatArgument.floatArg(0.05F, 16F))
+					.executes(context -> model(context, Texture.OWN, FloatArgument.getFloat(context, "scale"))))
 				.then(Commands.literal("wearing")
 					.then(Commands.literal("skin")
 						.executes(context -> model(context, Texture.SKIN, 1F))
-						.then(Commands.argument("scale", FloatArgumentType.floatArg(0.05F, 16F))
-							.executes(context -> model(context, Texture.SKIN, FloatArgumentType.getFloat(context, "scale")))))
+						.then(Commands.argument("scale", FloatArgument.floatArg(0.05F, 16F))
+							.executes(context -> model(context, Texture.SKIN, FloatArgument.getFloat(context, "scale")))))
 					.then(Commands.argument("texture", IdentifierArgument.id())
 						.executes(context -> model(context, Texture.NAMED, 1F))
-						.then(Commands.argument("scale", FloatArgumentType.floatArg(0.05F, 16F))
-							.executes(context -> model(context, Texture.NAMED, FloatArgumentType.getFloat(context, "scale")))))));
+						.then(Commands.argument("scale", FloatArgument.floatArg(0.05F, 16F))
+							.executes(context -> model(context, Texture.NAMED, FloatArgument.getFloat(context, "scale")))))));
 	}
 
 	private enum Texture { OWN, SKIN, NAMED }
@@ -331,8 +353,8 @@ public final class NpcCommands {
 				return 1;
 			}))
 			.then(Commands.argument("mob", IdentifierArgument.id())
-				.suggests((context, builder) -> SharedSuggestionProvider.suggestResource(
-					net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.keySet(), builder))
+				.suggests(SuggestionProviders.serverOnly((server, context, builder) -> SuggestionContext.suggestResource(
+					net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.keySet(), builder)))
 				.executes(context -> {
 					Npc npc = npc(context);
 					Identifier id = IdentifierArgument.getId(context, "mob");
@@ -361,7 +383,7 @@ public final class NpcCommands {
 		Npc npc = npc(context);
 		CommandSourceStack source = context.getSource();
 		ServerPlayer player = source.getPlayerOrException();
-		String name = StringArgumentType.getString(context, "slot");
+		String name = StringArgument.getString(context, "slot");
 		if (!SLOTS.contains(name)) return fail(source, "A slot is one of " + String.join(", ", SLOTS));
 		EquipmentSlot slot = EquipmentSlot.byName(name);
 		// Moved, not copied: a player who is not in creative would otherwise be minting items.
@@ -380,15 +402,15 @@ public final class NpcCommands {
 
 	private static ArgumentBuilder<CommandSourceStack, ?> click() {
 		return Commands.literal("click")
-			.then(Commands.literal("say").then(Commands.argument("text", StringArgumentType.greedyString())
+			.then(Commands.literal("say").then(Commands.argument("text", StringArgument.greedyString())
 				.executes(context -> {
-					npc(context).addClick(new Npc.Click(false, StringArgumentType.getString(context, "text"), false));
+					npc(context).addClick(new Npc.Click(false, StringArgument.getString(context, "text"), false));
 					return 1;
 				})))
-			.then(Commands.literal("run").then(Commands.argument("command", StringArgumentType.greedyString())
+			.then(Commands.literal("run").then(Commands.argument("command", StringArgument.greedyString())
 				.executes(context -> {
 					boolean op = Access.isOp(context.getSource());
-					npc(context).addClick(new Npc.Click(true, strip(StringArgumentType.getString(context, "command")), op));
+					npc(context).addClick(new Npc.Click(true, strip(StringArgument.getString(context, "command")), op));
 					context.getSource().sendSuccess(() -> Component.literal(op
 						? "A click runs it at op level, as the player who clicked"
 						: "A click runs it as the player who clicked, with no more permission than any player has"), false);
@@ -425,10 +447,10 @@ public final class NpcCommands {
 				if (failure != null) source.sendSuccess(() -> Component.literal("Its last run stopped at " + failure).withStyle(ChatFormatting.GRAY), false);
 				return 1;
 			})
-			.then(Commands.literal("set").then(Commands.argument("steps", StringArgumentType.greedyString())
+			.then(Commands.literal("set").then(Commands.argument("steps", StringArgument.greedyString())
 				.executes(context -> {
 					Npc npc = npc(context);
-					Program.Parsed parsed = Program.parse(StringArgumentType.getString(context, "steps"));
+					Program.Parsed parsed = Program.parse(StringArgument.getString(context, "steps"));
 					if (!parsed.ok()) {
 						for (Program.Problem problem : parsed.problems()) context.getSource().sendFailure(Component.literal(problem.toString()));
 						return 0;
@@ -462,23 +484,23 @@ public final class NpcCommands {
 				.executes(context -> act(context, queued, c -> Task.look(Vec3Argument.getVec3(c, "pos")), null))));
 		node.then(Commands.literal("follow").then(Commands.argument("target", EntityArgument.entity())
 			.executes(context -> act(context, queued, c -> Task.follow(EntityArgument.getEntity(c, "target"), 2.5), null))
-			.then(Commands.argument("distance", DoubleArgumentType.doubleArg(1, 32))
-				.executes(context -> act(context, queued, c -> Task.follow(EntityArgument.getEntity(c, "target"), DoubleArgumentType.getDouble(c, "distance")), null)))));
-		node.then(Commands.literal("say").then(Commands.argument("text", StringArgumentType.greedyString())
-			.executes(context -> act(context, queued, c -> Task.say(Component.literal(StringArgumentType.getString(c, "text"))), null))));
-		node.then(Commands.literal("wait").then(Commands.argument("ticks", IntegerArgumentType.integer(1, 20 * 60 * 10))
-			.executes(context -> act(context, queued, c -> Task.pause(IntegerArgumentType.getInteger(c, "ticks")), null))));
+			.then(Commands.argument("distance", DoubleArgument.doubleArg(1, 32))
+				.executes(context -> act(context, queued, c -> Task.follow(EntityArgument.getEntity(c, "target"), DoubleArgument.getDouble(c, "distance")), null)))));
+		node.then(Commands.literal("say").then(Commands.argument("text", StringArgument.greedyString())
+			.executes(context -> act(context, queued, c -> Task.say(Component.literal(StringArgument.getString(c, "text"))), null))));
+		node.then(Commands.literal("wait").then(Commands.argument("ticks", IntegerArgument.integer(1, 20 * 60 * 10))
+			.executes(context -> act(context, queued, c -> Task.pause(IntegerArgument.getInteger(c, "ticks")), null))));
 		node.then(Commands.literal("swing").executes(context -> act(context, queued, c -> Task.swing(), null)));
-		node.then(Commands.literal("pose").then(Commands.argument("pose", StringArgumentType.word())
-			.suggests((context, builder) -> SharedSuggestionProvider.suggest(POSES.keySet(), builder))
+		node.then(Commands.literal("pose").then(Commands.argument("pose", StringArgument.word())
+			.suggests(SuggestionProviders.serverOnly((server, context, builder) -> SuggestionContext.suggest(POSES.keySet(), builder)))
 			.executes(context -> {
-				Pose pose = POSES.get(StringArgumentType.getString(context, "pose").toLowerCase(Locale.ROOT));
+				Pose pose = POSES.get(StringArgument.getString(context, "pose").toLowerCase(Locale.ROOT));
 				if (pose == null) return fail(context.getSource(), "A pose is one of " + String.join(", ", POSES.keySet()));
 				return act(context, queued, c -> Task.pose(pose), null);
 			})));
-		node.then(Commands.literal("run").requires(Access::isOp)
-			.then(Commands.argument("command", StringArgumentType.greedyString())
-				.executes(context -> act(context, queued, c -> Task.command(strip(StringArgumentType.getString(c, "command"))), null))));
+		node.then(Commands.literal("run").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+			.then(Commands.argument("command", StringArgument.greedyString())
+				.executes(context -> act(context, queued, c -> Task.command(strip(StringArgument.getString(c, "command"))), null))));
 	}
 
 	@FunctionalInterface
