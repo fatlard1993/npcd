@@ -3,6 +3,9 @@
 		"Characters in any skin or model that walk, talk and answer a click, scripted by commands or other mods."
 	],
 	"versions": {
+		"0.1.5": [
+			"Runs on Minecraft 26.4, and builds against Fabric API 0.169.2 and Loader 0.20.1, the suite's pin; /npc now shows for every player and refuses those not granted NPCs, since 26.4 commands can only hide behind fixed permission levels."
+		],
 		"0.1.4": [
 			"An NPC can be drawn as any mob.",
 			"Needs Pandorical 15.45.1, for disguises."
