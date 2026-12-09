@@ -10,7 +10,8 @@
 		"fabric-client-gametest": [
 			"justfatlard.npcd.gametest.SmokeTest",
 			"justfatlard.npcd.gametest.NpcBehaviour",
-			"justfatlard.npcd.gametest.SkinSafety"
+			"justfatlard.npcd.gametest.SkinSafety",
+			"justfatlard.npcd.gametest.KeepsOffIce"
 		]
 	},
 	"depends": {

@@ -21,8 +21,8 @@ import org.jspecify.annotations.Nullable;
  * Walking routes for an NPC, which is a mannequin and not a mob, so the game's own navigation is
  * not open to it. A* over the blocks a two-high body can stand in: a step of one up (by a jump),
  * a drop of up to three, and corners cut only where both sides are open. It keeps out of lava,
- * fire, and what pricks or slows, wades shallow water at a cost and never goes under. Closed doors
- * are walls. Nothing in unloaded chunks is walked through.
+ * fire, and what pricks or slows, keeps off brittle ice it would crack, wades shallow water at a
+ * cost and never goes under. Closed doors are walls. Nothing in unloaded chunks is walked through.
  */
 public final class Pathing {
 	private Pathing() {}
@@ -129,7 +129,7 @@ public final class Pathing {
 		if (!open(level, feet) || !open(level, feet.above())) return false;
 		if (level.getFluidState(feet.above()).is(FluidTags.WATER)) return false;
 		BlockState below = level.getBlockState(feet.below());
-		if (harmful(below)) return false;
+		if (harmful(below) || below.is(Blocks.BRITTLE_ICE)) return false;
 		return !below.getCollisionShape(level, feet.below()).isEmpty() || low(level, feet);
 	}
 
@@ -148,8 +148,16 @@ public final class Pathing {
 		return !shape.isEmpty() && shape.max(Direction.Axis.Y) <= 0.5;
 	}
 
+	/**
+	 * What the feet should never be in or on. The game's own pathfinding tags carry most of it, so a
+	 * datapack that teaches mobs to avoid a block teaches NPCs too: what pricks (cactus, berry
+	 * bushes), what hurts to brush past (wither roses, and the spikes of icicles, dripstone and
+	 * sulfur), powder snow and honey.
+	 */
 	private static boolean harmful(BlockState state) {
 		return state.is(BlockTags.FIRE) || state.is(BlockTags.CAMPFIRES) || state.is(Blocks.MAGMA_BLOCK)
+			|| state.is(BlockTags.PATHFINDING_DAMAGING) || state.is(BlockTags.PATHFINDING_DAMAGE_CAUTIOUS)
+			|| state.is(BlockTags.PATHFINDING_POWDER_SNOW) || state.is(BlockTags.PATHFINDING_STICKY)
 			|| state.is(Blocks.CACTUS) || state.is(Blocks.SWEET_BERRY_BUSH) || state.is(Blocks.POWDER_SNOW)
 			|| state.is(Blocks.WITHER_ROSE) || state.is(Blocks.COBWEB) || state.is(Blocks.LAVA);
 	}

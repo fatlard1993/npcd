@@ -8,7 +8,7 @@ The game already has a figure that wears a player's skin and holds a pose: the m
 
 - **wear a skin**: a Minecraft account's, by name, an image from a URL, or one an op has put on the server
 - **wear a model**: any entity model a mod on the server ships, drawn over the NPC on Pandorical clients
-- **walk** to a place, picking its way round walls, up steps and down drops
+- **walk** to a place, picking its way round walls, up steps and down drops, and around what would hurt it or crack under it, icicles and brittle ice among them
 - **follow** a player or a mob
 - **turn** to look at a place or at someone, and with nothing to do, watch the nearest player
 - **talk**, in chat, to everyone near
