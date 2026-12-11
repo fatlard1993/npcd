@@ -32,6 +32,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.decoration.Mannequin;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -76,6 +77,46 @@ public class Npc extends Mannequin {
 		).apply(instance, Click::new));
 	}
 
+	/**
+	 * An errand it offers the player who clicks it, with Village Quests installed: bring it
+	 * something ({@code fetch}), carry something it hands over to another NPC ({@code deliver}), or
+	 * go and tell another NPC something ({@code talk}). Plain data, so it is kept, and saved, with
+	 * or without that mod; {@code target} is the other NPC's handle, empty for a fetch, and an empty
+	 * {@code thanks} means a plain thank you.
+	 */
+	public record Errand(String key, String kind, ItemStack items, String target, String ask, String thanks,
+		ItemStack reward, boolean repeatable) {
+		public static final List<String> KINDS = List.of("fetch", "deliver", "talk");
+
+		static final Codec<Errand> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+			Codec.STRING.fieldOf("key").forGetter(Errand::key),
+			Codec.STRING.fieldOf("kind").forGetter(Errand::kind),
+			ItemStack.OPTIONAL_CODEC.optionalFieldOf("items", ItemStack.EMPTY).forGetter(Errand::items),
+			Codec.STRING.optionalFieldOf("target", "").forGetter(Errand::target),
+			Codec.STRING.fieldOf("ask").forGetter(Errand::ask),
+			Codec.STRING.optionalFieldOf("thanks", "").forGetter(Errand::thanks),
+			ItemStack.OPTIONAL_CODEC.optionalFieldOf("reward", ItemStack.EMPTY).forGetter(Errand::reward),
+			Codec.BOOL.optionalFieldOf("repeatable", false).forGetter(Errand::repeatable)
+		).apply(instance, Errand::new));
+
+		public Errand {
+			items = items.copy();
+			reward = reward.copy();
+		}
+
+		public Errand withThanks(String thanks) {
+			return new Errand(key, kind, items, target, ask, thanks, reward, repeatable);
+		}
+
+		public Errand withReward(ItemStack reward) {
+			return new Errand(key, kind, items, target, ask, thanks, reward, repeatable);
+		}
+
+		public Errand withRepeatable(boolean repeatable) {
+			return new Errand(key, kind, items, target, ask, thanks, reward, repeatable);
+		}
+	}
+
 	private String handle = "";
 	private @Nullable UUID owner;
 	private Skin skin = Skin.DEFAULT;
@@ -85,6 +126,7 @@ public class Npc extends Mannequin {
 	private @Nullable EntityType<?> disguise;
 	private boolean lookAtPlayers = true;
 	private final List<Click> clicks = new ArrayList<>();
+	private final List<Errand> errands = new ArrayList<>();
 
 	private boolean loaded;
 	private final Deque<Task> queue = new ArrayDeque<>();
@@ -249,6 +291,35 @@ public class Npc extends Mannequin {
 		clicks.clear();
 	}
 
+	// ---- The errands it offers ----
+
+	public List<Errand> getErrands() {
+		return List.copyOf(errands);
+	}
+
+	public java.util.Optional<Errand> getErrand(String key) {
+		return errands.stream().filter(errand -> errand.key().equals(key)).findFirst();
+	}
+
+	/** Adds it, or puts it in place of the one with its key, where that one was in the order. */
+	public void putErrand(Errand errand) {
+		for (int i = 0; i < errands.size(); i++) {
+			if (errands.get(i).key().equals(errand.key())) {
+				errands.set(i, errand);
+				return;
+			}
+		}
+		errands.add(errand);
+	}
+
+	public boolean removeErrand(String key) {
+		return errands.removeIf(errand -> errand.key().equals(key));
+	}
+
+	public void clearErrands() {
+		errands.clear();
+	}
+
 	@Override
 	public InteractionResult interact(Player player, InteractionHand hand, Vec3 at) {
 		if (hand != InteractionHand.MAIN_HAND || !(player instanceof ServerPlayer clicker)) return InteractionResult.PASS;
@@ -259,6 +330,8 @@ public class Npc extends Mannequin {
 
 		InteractionResult answered = Npcd.INTERACT.invoker().interact(this, clicker);
 		if (answered != InteractionResult.PASS) return answered;
+		// An errand to offer, or one the player carries for or to it, before anything else it would say.
+		if (justfatlard.npcd.quests.Quests.answer(this, clicker)) return InteractionResult.SUCCESS;
 		// Its program's on click, when it has one for what the player holds, before the lines it was given to say.
 		if (program != null && runner != null && runner.clicked(program, clicker)) return InteractionResult.SUCCESS;
 		if (clicks.isEmpty()) return InteractionResult.PASS;
@@ -548,6 +621,8 @@ public class Npc extends Mannequin {
 		npcd.putBoolean("look_at_players", lookAtPlayers);
 		ValueOutput.TypedOutputList<Click> saved = npcd.list("clicks", Click.CODEC);
 		for (Click click : clicks) saved.add(click);
+		ValueOutput.TypedOutputList<Errand> savedErrands = npcd.list("errands", Errand.CODEC);
+		for (Errand errand : errands) savedErrands.add(errand);
 		npcd.storeNullable("program", Codec.STRING, programText);
 		npcd.storeNullable("program_home", BlockPos.CODEC, programHome);
 	}
@@ -570,6 +645,8 @@ public class Npc extends Mannequin {
 		lookAtPlayers = npcd.getBooleanOr("look_at_players", true);
 		clicks.clear();
 		npcd.listOrEmpty("clicks", Click.CODEC).forEach(clicks::add);
+		errands.clear();
+		npcd.listOrEmpty("errands", Errand.CODEC).forEach(errands::add);
 		BlockPos home = npcd.read("program_home", BlockPos.CODEC).orElse(null);
 		npcd.read("program", Codec.STRING).ifPresent(text -> {
 			Program.Parsed parsed = Program.parse(text);

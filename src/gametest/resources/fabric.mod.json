@@ -3,7 +3,7 @@
 	"id": "npcd-gametest",
 	"version": "1.0.0",
 	"name": "NPCs tests",
-	"description": "Loads the mod and joins a world, then walks an NPC around a wall on a floor in the sky and holds it to what the readme says.",
+	"description": "Loads the mod and joins a world, then walks an NPC around a wall on a floor in the sky and holds it to what the readme says, errands offered through Village Quests among it.",
 	"license": "MIT",
 	"environment": "*",
 	"entrypoints": {
@@ -11,7 +11,8 @@
 			"justfatlard.npcd.gametest.SmokeTest",
 			"justfatlard.npcd.gametest.NpcBehaviour",
 			"justfatlard.npcd.gametest.SkinSafety",
-			"justfatlard.npcd.gametest.KeepsOffIce"
+			"justfatlard.npcd.gametest.KeepsOffIce",
+			"justfatlard.npcd.gametest.GivesQuests"
 		]
 	},
 	"depends": {

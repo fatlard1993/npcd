@@ -11,3 +11,8 @@ pluginManagement {
 
 include ':pandorical'
 project(':pandorical').projectDir = new File(rootProject.projectDir, '../pandorical')
+
+// Soft: compiled against for Village Quests' quest givers, guarded at runtime. Its gametests load it,
+// so an NPC giving a quest is tested here.
+include ':village-quests'
+project(':village-quests').projectDir = new File(rootProject.projectDir, '../village-quests')

@@ -188,7 +188,10 @@ public final class Npcd {
 		LOADED.remove(npc.getHandle(), npc);
 		NpcIndex index = NpcIndex.of(level.getServer());
 		Entity.RemovalReason reason = npc.getRemovalReason();
-		if (reason != null && reason.shouldDestroy()) index.remove(npc);
+		if (reason != null && reason.shouldDestroy()) {
+			index.remove(npc);
+			justfatlard.npcd.quests.Quests.gone(npc);
+		}
 		else if (index.get(npc.getHandle()).map(entry -> entry.id().equals(npc.getUUID())).orElse(true)) index.put(npc);
 	}
 

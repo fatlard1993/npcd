@@ -22,6 +22,7 @@ Compiles against Pandorical's working tree as a subproject.
 | `NpcIndex` | every NPC by handle, loaded or not, on the overworld: uniqueness, last-seen places, per-player counts |
 | `Access` | who may make and direct NPCs: ops, a granted attachment, or the `npcd-justfatlard:create` node |
 | `NpcCommands` | `/npc` |
+| `quests.Quests`, `quests.VillageQuestsLink` | errands offered through Village Quests' `QuestGivers` API. `Npc` keeps its errands as plain data, saved with or without that mod; only `VillageQuestsLink` names its types, and `Quests` makes it once `village-quests-justfatlard` is known to be loaded |
 
 `Npc` adds no synced data, which is what lets Pandorical run a plain mannequin in its place on the client (`EntityRegistration.base(MANNEQUIN)`) and send vanilla clients a mannequin. The skin reaches every client as the mannequin's profile. An image skin's profile carries a UUID made from the image's hash, and Pandorical's `PlayerSkinRenderCache.lookup` hook dresses that UUID. The image is sent before the profile is set, because a client looks a profile up once when it arrives.
 
@@ -57,13 +58,17 @@ Npcd.INTERACT.register((npc, player) -> {
 
 Compile against it with `compileOnly`, and depend on `npcd-justfatlard` in your `fabric.mod.json`.
 
+## Village Quests
+
+Village Quests is a soft dependency: `settings.gradle` takes `../village-quests` in as a subproject, as Fletch Craft does, so it compiles here and its gametests load it. A click goes to `Npcd.INTERACT` first, then to Village Quests when it has something to say (an errand to offer, or one the player carries for or to this NPC), then to the program's `on click` and the clicks set by command. An NPC removed for good calls off the errands from it and to it.
+
 ## Tests
 
 ```
 xvfb-run -a -s "-screen 0 1920x1080x24" ./gradlew runClientGameTest -Ptest.level=full
 ```
 
-The smoke test, and `NpcBehaviour`, which lays a floor in the sky and holds an NPC to the readme. It walks round a wall, a dropped task is told apart from a failed one, a click is answered, a handle cannot be had twice, a blow does not hurt it, and a player's skin becomes its profile. `SkinSafety` holds the skin fetcher's address check to every range it refuses, written every way Java lets an address be written, and its image check to refusing anything but a 64x64 PNG, a header that claims a huge size refused before a pixel is decoded. It needs no world and goes out on no network.
+The smoke test, and `NpcBehaviour`, which lays a floor in the sky and holds an NPC to the readme. It walks round a wall, a dropped task is told apart from a failed one, a click is answered, a handle cannot be had twice, a blow does not hurt it, and a player's skin becomes its profile. `SkinSafety` holds the skin fetcher's address check to every range it refuses, written every way Java lets an address be written, and its image check to refusing anything but a 64x64 PNG, a header that claims a huge size refused before a pixel is decoded. It needs no world and goes out on no network. `GivesQuests` sets errands on two NPCs by command and plays them through Village Quests on the dialog screen: a fetch offered, handed in and rewarded, the next errand a word passed to the other NPC, and a click left to the NPC's own answers once both are done.
 
 ## What to check by hand
 

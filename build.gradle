@@ -25,6 +25,9 @@ dependencies {
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 
 	implementation(project(':pandorical'))
+	// Soft: an NPC offers Village Quests' errands when that mod is installed. Only the classes
+	// under justfatlard.npcd.quests name its types, and they are reached only once it is loaded.
+	implementation(project(':village-quests'))
 }
 
 // Fabric tests these predicates against the loader's *normalized* game version,

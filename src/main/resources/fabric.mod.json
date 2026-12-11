@@ -30,6 +30,9 @@
 		"pandorical": ">=15.45.1",
 		"fabric-api": "${fabricApiVersion}"
 	},
+	"suggests": {
+		"village-quests-justfatlard": "*"
+	},
 	"custom": {
 		"modmenu": {
 			"links": {

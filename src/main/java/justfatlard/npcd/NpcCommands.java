@@ -115,6 +115,7 @@ public final class NpcCommands {
 			.then(Commands.literal("on").executes(context -> watch(context, true)))
 			.then(Commands.literal("off").executes(context -> watch(context, false))));
 		npc.then(click());
+		npc.then(quest());
 		npc.then(program());
 		npc.then(Commands.literal("stop").executes(context -> {
 			npc(context).stop();
@@ -240,7 +241,7 @@ public final class NpcCommands {
 			npc.getHandle() + " (" + npc.getDisplayName().getString() + "), directed by " + owner,
 			"At " + npc.blockPosition().toShortString() + (npc.isIdle() ? ", idle" : ", busy"),
 			"Skin: " + npc.getSkin().kind() + (npc.getSkin().value().isEmpty() ? "" : " " + npc.getSkin().value()) + "; model: " + model,
-			"Clicks: " + npc.getClicks().size() + "; watches players: " + (npc.looksAtPlayers() ? "yes" : "no"));
+			"Clicks: " + npc.getClicks().size() + "; errands: " + npc.getErrands().size() + "; watches players: " + (npc.looksAtPlayers() ? "yes" : "no"));
 		for (String line : lines) context.getSource().sendSuccess(() -> Component.literal(line), false);
 		return 1;
 	}
@@ -429,6 +430,130 @@ public final class NpcCommands {
 				npc(context).clearClicks();
 				return 1;
 			}));
+	}
+
+	/** Words {@code quest} takes before an errand's key, which no key may be. */
+	private static final Set<String> QUEST_WORDS = Set.of("fetch", "deliver", "talk", "list", "clear");
+
+	private static final SuggestionProvider<CommandSourceStack> ERRAND_KEYS = SuggestionProviders.serverOnly((server, context, builder) -> {
+		Optional<Npc> npc = Npcd.find(server, StringArgument.getString(context, "npc"));
+		return SuggestionContext.suggest(npc.map(found -> found.getErrands().stream().map(Npc.Errand::key).toList()).orElse(List.of()), builder);
+	});
+
+	private static final SuggestionProvider<CommandSourceStack> ITEMS = SuggestionProviders.serverOnly((server, context, builder) ->
+		SuggestionContext.suggestResource(net.minecraft.core.registries.BuiltInRegistries.ITEM.keySet(), builder));
+
+	/**
+	 * Errands, offered through Village Quests: for ops alone, since finishing one earns standing
+	 * with the village and can hand over a reward.
+	 */
+	private static ArgumentBuilder<CommandSourceStack, ?> quest() {
+		return Commands.literal("quest").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+			.executes(NpcCommands::listErrands)
+			.then(Commands.literal("list").executes(NpcCommands::listErrands))
+			.then(Commands.literal("clear").executes(context -> {
+				npc(context).clearErrands();
+				context.getSource().sendSuccess(() -> Component.literal("It offers no errands now"), false);
+				return 1;
+			}))
+			.then(Commands.literal("fetch").then(Commands.argument("key", StringArgument.word())
+				.then(Commands.argument("item", IdentifierArgument.id()).suggests(ITEMS)
+					.then(Commands.argument("count", IntegerArgument.integer(1, 64 * 9))
+						.then(Commands.argument("ask", StringArgument.greedyString()).executes(context -> {
+							Identifier id = IdentifierArgument.getId(context, "item");
+							var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(id)
+								.filter(found -> found != net.minecraft.world.item.Items.AIR);
+							if (item.isEmpty()) throw failure(id + " is not an item");
+							return putErrand(context, "fetch", new ItemStack(item.get(), IntegerArgument.getInteger(context, "count")), "");
+						}))))))
+			.then(Commands.literal("deliver").then(Commands.argument("key", StringArgument.word())
+				.then(Commands.argument("target", StringArgument.word()).suggests(HANDLES)
+					.then(Commands.argument("ask", StringArgument.greedyString()).executes(context -> {
+						ItemStack held = context.getSource().getPlayerOrException().getMainHandItem();
+						if (held.isEmpty()) throw failure("Hold what it hands over to carry: a copy of it is what the player is given");
+						return putErrand(context, "deliver", held.copy(), StringArgument.getString(context, "target"));
+					})))))
+			.then(Commands.literal("talk").then(Commands.argument("key", StringArgument.word())
+				.then(Commands.argument("target", StringArgument.word()).suggests(HANDLES)
+					.then(Commands.argument("ask", StringArgument.greedyString()).executes(context ->
+						putErrand(context, "talk", ItemStack.EMPTY, StringArgument.getString(context, "target")))))))
+			.then(Commands.argument("key", StringArgument.word()).suggests(ERRAND_KEYS)
+				.then(Commands.literal("thanks").then(Commands.argument("text", StringArgument.greedyString()).executes(context -> {
+					Npc npc = npc(context);
+					npc.putErrand(errand(context, npc).withThanks(StringArgument.getString(context, "text")));
+					return 1;
+				})))
+				.then(Commands.literal("reward").executes(context -> {
+					Npc npc = npc(context);
+					Npc.Errand errand = errand(context, npc);
+					ItemStack held = context.getSource().getPlayerOrException().getMainHandItem().copy();
+					npc.putErrand(errand.withReward(held));
+					context.getSource().sendSuccess(() -> Component.literal(held.isEmpty()
+						? errand.key() + " hands over nothing at the end"
+						: errand.key() + " hands over " + held.getCount() + " " + held.getHoverName().getString() + " at the end"), false);
+					return 1;
+				}))
+				.then(Commands.literal("repeatable")
+					.then(Commands.literal("on").executes(context -> repeatable(context, true)))
+					.then(Commands.literal("off").executes(context -> repeatable(context, false))))
+				.then(Commands.literal("remove").executes(context -> {
+					Npc npc = npc(context);
+					String key = StringArgument.getString(context, "key");
+					if (!npc.removeErrand(key)) throw failure(npc.getHandle() + " has no errand called " + key);
+					return 1;
+				})));
+	}
+
+	private static int putErrand(CommandContext<CommandSourceStack> context, String kind, ItemStack items, String target) throws CommandSyntaxException {
+		Npc npc = npc(context);
+		CommandSourceStack source = context.getSource();
+		String key = StringArgument.getString(context, "key");
+		if (!Npcd.isValidHandle(key) || QUEST_WORDS.contains(key)) {
+			throw failure("An errand's key is up to 32 lower case letters, digits, _ and -, and not one of " + String.join(", ", QUEST_WORDS));
+		}
+		if (!target.isEmpty()) {
+			if (target.equals(npc.getHandle())) throw failure("An errand goes to another NPC, not back to " + npc.getHandle());
+			if (Npcd.where(source.getServer(), target).isEmpty()) throw failure("No NPC called " + target);
+		}
+		// Asked again with the same key, it is rewritten in place and keeps what was said and given at the end.
+		Optional<Npc.Errand> was = npc.getErrand(key);
+		npc.putErrand(new Npc.Errand(key, kind, items, target, StringArgument.getString(context, "ask"),
+			was.map(Npc.Errand::thanks).orElse(""), was.map(Npc.Errand::reward).orElse(ItemStack.EMPTY),
+			was.map(Npc.Errand::repeatable).orElse(false)));
+		source.sendSuccess(() -> Component.literal(justfatlard.npcd.quests.Quests.available()
+			? npc.getHandle() + " offers " + key + " to whoever clicks it"
+			: npc.getHandle() + " keeps " + key + ", but offers it to nobody until Village Quests is installed"), false);
+		return 1;
+	}
+
+	private static Npc.Errand errand(CommandContext<CommandSourceStack> context, Npc npc) throws CommandSyntaxException {
+		String key = StringArgument.getString(context, "key");
+		return npc.getErrand(key).orElseThrow(() -> failure(npc.getHandle() + " has no errand called " + key));
+	}
+
+	private static int repeatable(CommandContext<CommandSourceStack> context, boolean on) throws CommandSyntaxException {
+		Npc npc = npc(context);
+		npc.putErrand(errand(context, npc).withRepeatable(on));
+		return 1;
+	}
+
+	private static int listErrands(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+		Npc npc = npc(context);
+		List<Npc.Errand> errands = npc.getErrands();
+		CommandSourceStack source = context.getSource();
+		if (errands.isEmpty()) source.sendSuccess(() -> Component.literal(npc.getHandle() + " offers no errands"), false);
+		for (Npc.Errand errand : errands) {
+			String what = switch (errand.kind()) {
+				case "fetch" -> "bring " + errand.items().getCount() + " " + errand.items().getHoverName().getString();
+				case "deliver" -> "carry " + errand.items().getHoverName().getString() + " to " + errand.target();
+				default -> "go and see " + errand.target();
+			};
+			String extras = (errand.reward().isEmpty() ? "" : ", for " + errand.reward().getCount() + " " + errand.reward().getHoverName().getString())
+				+ (errand.repeatable() ? ", again and again" : "");
+			source.sendSuccess(() -> Component.literal(errand.key() + ": " + what + extras)
+				.append(Component.literal("  \"" + errand.ask() + "\"").withStyle(ChatFormatting.GRAY)), false);
+		}
+		return errands.size();
 	}
 
 	private static ArgumentBuilder<CommandSourceStack, ?> program() {
