@@ -1,8 +1,12 @@
 {
 	"overview": [
-		"Characters in any skin or model that walk, talk and answer a click, scripted by commands or other mods."
+		"Make and script NPCs in game: characters in any skin or model that walk, talk and answer a click, set up with /npc."
 	],
 	"versions": {
+		"0.2.0": [
+			"npcd is now the op's tool for making and scripting NPCs in game. The NPCs themselves have moved into Pandorical, so other mods can make them too, and every NPC made with 0.1 carries over with its skin, program, clicks and errands.",
+			"Needs Pandorical 15.48.0."
+		],
 		"0.1.6": [
 			"An NPC walks around brittle ice and icicles instead of cracking or climbing them, and keeps out of what the game's pathfinding tags say hurts."
 		],
