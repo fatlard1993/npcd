@@ -3,7 +3,7 @@
 	"id": "npcd-justfatlard",
 	"version": "${version}",
 	"name": "NPCs",
-	"description": "Characters in any skin or model that walk and talk, scripted by commands or other mods",
+	"description": "Make and script NPCs in game: walk them, dress them, give them lines, commands, programs and errands",
 	"authors": [
 		"justfatlard"
 	],
@@ -20,14 +20,11 @@
 			"justfatlard.npcd.Main"
 		]
 	},
-	"mixins": [
-		"npcd-justfatlard.mixins.json"
-	],
 	"depends": {
 		"fabricloader": ">=${loaderVersion}",
 		"minecraft": "${minecraftDependency}",
 		"java": ">=25",
-		"pandorical": ">=15.45.1",
+		"pandorical": ">=15.48.0",
 		"fabric-api": "${fabricApiVersion}"
 	},
 	"suggests": {

@@ -10,7 +10,7 @@ import java.nio.ByteBuffer;
 import java.util.zip.CRC32;
 import javax.imageio.ImageIO;
 import justfatlard.npcd.SkinFetch;
-import justfatlard.npcd.Skins;
+import justfatlard.pandorical.npc.NpcSkins;
 import justfatlard.pandorical.gametest.Smoke;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -43,8 +43,8 @@ public final class SkinSafety implements FabricClientGameTest {
 		check(!SkinFetch.isPublic(mapped(100, 64, 0, 1)), "a v4-mapped carrier-grade NAT address is let through");
 		check(SkinFetch.isPublic(mapped(1, 1, 1, 1)), "a v4-mapped public address is refused");
 
-		byte[] skin = png(Skins.SIZE, Skins.SIZE);
-		Skins.check(skin);
+		byte[] skin = png(NpcSkins.SIZE, NpcSkins.SIZE);
+		NpcSkins.check(skin);
 		refuses(png(32, 32), "64x64", "a 32x32 image was taken for a skin");
 		// A file of a few hundred bytes whose header claims 60000 pixels a side: refused by its size, never decoded.
 		refuses(claiming(skin, 60_000, 60_000), "60000x60000", "an image claiming 60000x60000 was not refused by its header");
@@ -53,8 +53,8 @@ public final class SkinSafety implements FabricClientGameTest {
 
 	private static void refuses(byte[] image, String saying, String failure) {
 		try {
-			Skins.check(image);
-		} catch (Skins.SkinException e) {
+			NpcSkins.check(image);
+		} catch (NpcSkins.SkinException e) {
 			check(e.getMessage().contains(saying), failure + " (refused instead with: " + e.getMessage() + ")");
 			return;
 		}

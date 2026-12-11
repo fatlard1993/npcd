@@ -1,7 +1,7 @@
 package justfatlard.npcd.quests;
 
 import justfatlard.npcd.Main;
-import justfatlard.npcd.Npc;
+import justfatlard.pandorical.npc.Npc;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.server.level.ServerPlayer;
 import org.jspecify.annotations.Nullable;

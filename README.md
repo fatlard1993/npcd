@@ -1,6 +1,6 @@
 # NPCs
 
-Characters for your world: shopkeepers, guides, quest givers, a crowd for a scene. They wear any skin, and on Pandorical clients any model, and they walk, turn, talk and answer a click. You script them with commands, from chat, a function or a command block. Other mods script them from code.
+Characters for your world: shopkeepers, guides, quest givers, a crowd for a scene. They wear any skin, and on Pandorical clients any model, and they walk, turn, talk and answer a click. This mod is how you make and script them in game, with commands from chat, a function or a command block. The NPCs themselves are [Pandorical](https://github.com/fatlard1993/pandorical)'s, which other mods use to put characters of their own in the world.
 
 ## What This Mod Does
 
@@ -192,7 +192,11 @@ Only ops set errands, since they earn standing and hand over rewards. A player n
 
 ## For Other Mods
 
-Other mods can make NPCs and script them from code. The API is in [DEVELOPMENT.md](DEVELOPMENT.md).
+Mods make and script NPCs from code through Pandorical's `PandoricalApi.npcs()`, described in [Pandorical's DEVELOPMENT.md](https://github.com/fatlard1993/pandorical/blob/main/DEVELOPMENT.md#npcs). An NPC a mod makes can still be directed with `/npc` like any other.
+
+## Updating from 0.1
+
+NPCs made with npcd 0.1 come through as they were: their handles, looks, programs, clicks and errands. The NPCs moved into Pandorical, so update Pandorical with this mod.
 
 ## Installation
 

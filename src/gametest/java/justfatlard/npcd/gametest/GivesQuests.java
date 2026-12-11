@@ -3,15 +3,16 @@ package justfatlard.npcd.gametest;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
-import justfatlard.npcd.Npc;
-import justfatlard.npcd.Npcd;
+import justfatlard.npcd.Scripts;
 import justfatlard.pandorical.api.PandoricalApi;
+import justfatlard.pandorical.npc.Npc;
 import justfatlard.pandorical.gametest.Smoke;
 import justfatlard.pandorical.protocol.ScreenActionC2S;
 import justfatlard.village_quests.api.QuestGivers;
 import justfatlard.village_quests.manager.ActiveQuestManager;
 import justfatlard.village_quests.quest.ErrandQuest;
 import justfatlard.village_quests.quest.VillagerQuest;
+import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.core.BlockPos;
@@ -35,6 +36,11 @@ public final class GivesQuests implements FabricClientGameTest {
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
+		// Run beside other mods without Village Quests, there are no errands to give.
+		if (!FabricLoader.getInstance().isModLoaded("village-quests-justfatlard")) {
+			System.out.println("[npcd test] SKIPPED GivesQuests: Village Quests is not loaded");
+			return;
+		}
 		Smoke.run(context, "npcd-justfatlard", session -> {
 			Npc[] npcs = new Npc[2];
 
@@ -50,8 +56,8 @@ public final class GivesQuests implements FabricClientGameTest {
 				for (VillagerQuest left : List.copyOf(ActiveQuestManager.getActiveQuests(player))) ActiveQuestManager.abandonByPlayer(player, left);
 				player.getInventory().clearContent();
 
-				npcs[0] = Npcd.create(level, Vec3.atBottomCenterOf(floor.offset(2, 1, 4)), 0F, "grandma", null);
-				npcs[1] = Npcd.create(level, Vec3.atBottomCenterOf(floor.offset(6, 1, 4)), 0F, "grandpa", null);
+				npcs[0] = PandoricalApi.npcs().create(level, Vec3.atBottomCenterOf(floor.offset(2, 1, 4)), 0F, "grandma", null);
+				npcs[1] = PandoricalApi.npcs().create(level, Vec3.atBottomCenterOf(floor.offset(6, 1, 4)), 0F, "grandpa", null);
 				npcs[0].setShownName(net.minecraft.network.chat.Component.literal("Grandma"));
 				npcs[1].setShownName(net.minecraft.network.chat.Component.literal("Grandpa"));
 				// As an op writes them, from the server's own source: /npc wants someone allowed to make NPCs.
@@ -60,9 +66,9 @@ public final class GivesQuests implements FabricClientGameTest {
 				run(server, "npc grandma quest talk supper grandpa Tell your grandpa supper's on.");
 				run(server, "npc grandma quest fetch bad minecraft:not_an_item 1 This one is refused.");
 				// A reward is taken from the op's hand by command; the test has no op's hand to take it from.
-				npcs[0].putErrand(npcs[0].getErrand("wheat").orElseThrow().withReward(new ItemStack(Items.BREAD)));
-				check(npcs[0].getErrands().size() == 2, "the errands set by command are " + npcs[0].getErrands());
-				check("Lovely. Take a loaf.".equals(npcs[0].getErrand("wheat").orElseThrow().thanks()), "the thanks set by command did not stick");
+				Scripts.putErrand(npcs[0], Scripts.errand(npcs[0], "wheat").orElseThrow().withReward(new ItemStack(Items.BREAD)));
+				check(Scripts.errands(npcs[0]).size() == 2, "the errands set by command are " + Scripts.errands(npcs[0]));
+				check("Lovely. Take a loaf.".equals(Scripts.errand(npcs[0], "wheat").orElseThrow().thanks()), "the thanks set by command did not stick");
 			});
 
 			// Offered: the first errand in its list, accepted on the dialog screen.
@@ -110,8 +116,8 @@ public final class GivesQuests implements FabricClientGameTest {
 			// Both told once: nothing left to offer, so the click is left to whatever else it answers.
 			click(session, npcs[0], InteractionResult.PASS);
 			session.onServer(server -> {
-				Npcd.remove(npcs[0]);
-				Npcd.remove(npcs[1]);
+				PandoricalApi.npcs().remove(npcs[0]);
+				PandoricalApi.npcs().remove(npcs[1]);
 				session.player().getInventory().clearContent();
 			});
 		});

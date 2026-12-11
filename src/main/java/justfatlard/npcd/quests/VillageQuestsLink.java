@@ -4,9 +4,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import justfatlard.npcd.Main;
-import justfatlard.npcd.Npc;
-import justfatlard.npcd.NpcIndex;
-import justfatlard.npcd.Npcd;
+import justfatlard.npcd.Scripts;
+import justfatlard.pandorical.npc.Npc;
+import justfatlard.pandorical.npc.NpcIndex;
+import justfatlard.pandorical.api.PandoricalApi;
 import justfatlard.village_quests.api.QuestGivers;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -24,7 +25,7 @@ final class VillageQuestsLink implements Quests.Link {
 	public boolean answer(Npc npc, ServerPlayer player) {
 		if (!(npc.level() instanceof ServerLevel level)) return false;
 		List<QuestGivers.Errand> errands = new ArrayList<>();
-		for (Npc.Errand errand : npc.getErrands()) {
+		for (Scripts.Errand errand : Scripts.errands(npc)) {
 			QuestGivers.Errand made = made(level.getServer(), npc, errand);
 			if (made != null) errands.add(made);
 		}
@@ -40,7 +41,7 @@ final class VillageQuestsLink implements Quests.Link {
 	}
 
 	/** Its errand as Village Quests takes it, or null for one whose target is not an NPC any more. */
-	private static QuestGivers.@Nullable Errand made(MinecraftServer server, Npc npc, Npc.Errand errand) {
+	private static QuestGivers.@Nullable Errand made(MinecraftServer server, Npc npc, Scripts.Errand errand) {
 		QuestGivers.Kind kind = switch (errand.kind()) {
 			case "fetch" -> QuestGivers.Kind.FETCH;
 			case "deliver" -> QuestGivers.Kind.DELIVER;
@@ -50,9 +51,9 @@ final class VillageQuestsLink implements Quests.Link {
 		if (kind == null) return null;
 		QuestGivers.Target target = null;
 		if (kind != QuestGivers.Kind.FETCH) {
-			Optional<NpcIndex.Entry> entry = Npcd.where(server, errand.target());
+			Optional<NpcIndex.Entry> entry = PandoricalApi.npcs().where(server, errand.target());
 			if (entry.isEmpty()) return null;
-			String name = Npcd.find(server, errand.target()).map(other -> other.getDisplayName().getString()).orElse(errand.target());
+			String name = PandoricalApi.npcs().find(server, errand.target()).map(other -> other.getDisplayName().getString()).orElse(errand.target());
 			target = new QuestGivers.Target(entry.get().id(), name);
 		}
 		try {

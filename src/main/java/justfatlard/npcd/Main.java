@@ -7,7 +7,7 @@ import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** NPCs: characters in any skin or model that walk, talk and answer a click, scripted by commands or other mods. */
+/** Making and scripting Pandorical's NPCs in game: the /npc command, who may use it, and what a click says, runs or offers. */
 public class Main implements ModInitializer {
 	public static final String MOD_ID = "npcd-justfatlard";
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
@@ -19,7 +19,7 @@ public class Main implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		Access.init();
-		Npcd.register();
+		Scripts.register();
 		PandoricalApi.content().registerModAssets(MOD_ID);
 		NpcCommands.settings(PandoricalApi.settings().serverGroup(MOD_ID, "NPCs"));
 		CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> NpcCommands.register(dispatcher));

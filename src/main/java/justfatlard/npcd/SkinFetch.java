@@ -17,7 +17,7 @@ import java.util.Locale;
 import javax.net.ssl.SSLParameters;
 import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
-import justfatlard.npcd.Skins.SkinException;
+import justfatlard.pandorical.npc.NpcSkins.SkinException;
 
 /**
  * One GET for a skin URL a player named, which must never reach the server's own machine or

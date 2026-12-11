@@ -1,10 +1,11 @@
 package justfatlard.npcd.gametest;
 
 import java.util.concurrent.CompletableFuture;
-import justfatlard.npcd.Npc;
-import justfatlard.npcd.Npcd;
-import justfatlard.npcd.Skin;
-import justfatlard.npcd.Task;
+import justfatlard.npcd.Scripts;
+import justfatlard.pandorical.api.PandoricalApi;
+import justfatlard.pandorical.npc.Npc;
+import justfatlard.pandorical.npc.Skin;
+import justfatlard.pandorical.npc.Task;
 import justfatlard.pandorical.gametest.Smoke;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -51,12 +52,12 @@ public final class NpcBehaviour implements FabricClientGameTest {
 				}
 				player.teleportTo(floor[0].getX() + 1.5, floor[0].getY() + 1, floor[0].getZ() + 1.5);
 
-				npc[0] = Npcd.create(level, Vec3.atBottomCenterOf(floor[0].offset(2, 1, 2)), 0F, "tester", null);
-				check(Npcd.find(server, "tester").orElse(null) == npc[0], "a made NPC is not found by its handle");
-				check(Npcd.where(server, "tester").isPresent(), "a made NPC is not in the index");
+				npc[0] = PandoricalApi.npcs().create(level, Vec3.atBottomCenterOf(floor[0].offset(2, 1, 2)), 0F, "tester", null);
+				check(PandoricalApi.npcs().find(server, "tester").orElse(null) == npc[0], "a made NPC is not found by its handle");
+				check(PandoricalApi.npcs().where(server, "tester").isPresent(), "a made NPC is not in the index");
 				boolean refused = false;
 				try {
-					Npcd.create(level, Vec3.atBottomCenterOf(floor[0].offset(4, 1, 2)), 0F, "tester", null);
+					PandoricalApi.npcs().create(level, Vec3.atBottomCenterOf(floor[0].offset(4, 1, 2)), 0F, "tester", null);
 				} catch (IllegalArgumentException e) {
 					refused = true;
 				}
@@ -68,7 +69,7 @@ public final class NpcBehaviour implements FabricClientGameTest {
 				npc[0].setSkin(new Skin.OfPlayer("Notch"));
 				check("Notch".equals(npc[0].getProfile().name().orElse(null)), "a player's skin is not the NPC's profile");
 
-				npc[0].addClick(new Npc.Click(false, "Hello", false));
+				Scripts.addClick(npc[0], new Scripts.Click(false, "Hello", false));
 				check(npc[0].interact(player, InteractionHand.MAIN_HAND, npc[0].position()) == InteractionResult.SUCCESS,
 					"a click with a line to say was not answered");
 
@@ -90,10 +91,10 @@ public final class NpcBehaviour implements FabricClientGameTest {
 				check(npc[0].blockPosition().closerThan(floor[0].offset(2, 1, FLOOR - 2), 1.5),
 					"an NPC said it arrived but stands at " + npc[0].blockPosition());
 
-				Npcd.remove(npc[0]);
+				PandoricalApi.npcs().remove(npc[0]);
 			});
 			session.waitTicks(2);
-			session.onServer(server -> check(Npcd.where(server, "tester").isEmpty(), "a removed NPC kept its handle"));
+			session.onServer(server -> check(PandoricalApi.npcs().where(server, "tester").isEmpty(), "a removed NPC kept its handle"));
 
 			// A program's look and say: the NPC turns to the player, and speaks, which a golem could not.
 			Npc[] crier = new Npc[1];
@@ -101,7 +102,7 @@ public final class NpcBehaviour implements FabricClientGameTest {
 				ServerLevel level = (ServerLevel) session.player().level();
 				Vec3 player = session.player().position();
 				// Behind the player's back as it faces, so turning to them is a half turn, not luck.
-				crier[0] = Npcd.create(level, player.add(3, 0, 0), -90F, "crier", null);
+				crier[0] = PandoricalApi.npcs().create(level, player.add(3, 0, 0), -90F, "crier", null);
 				var parsed = crier[0].runProgram("look at nearest player; say Fresh bread!; wait 200");
 				check(parsed.ok(), "look and say did not parse: " + parsed.problems());
 			});
@@ -112,7 +113,7 @@ public final class NpcBehaviour implements FabricClientGameTest {
 				float off = Math.abs(net.minecraft.util.Mth.wrapDegrees(crier[0].getYHeadRot() - facing));
 				check(off < 20F, "an NPC told to look at the nearest player is " + off + " degrees off them");
 				check(crier[0].getProgramFailure() == null, "an NPC could not say its line: " + crier[0].getProgramFailure());
-				Npcd.remove(crier[0]);
+				PandoricalApi.npcs().remove(crier[0]);
 			});
 
 			// The copper golem's program language, run by an NPC: a stack carried from a barrel to a chest.
@@ -125,7 +126,7 @@ public final class NpcBehaviour implements FabricClientGameTest {
 				level.setBlockAndUpdate(barrel, Blocks.BARREL.defaultBlockState());
 				level.setBlockAndUpdate(chest[0], Blocks.CHEST.defaultBlockState());
 				((Container) level.getBlockEntity(barrel)).setItem(0, new ItemStack(Items.COBBLESTONE, 32));
-				porter[0] = Npcd.create(level, Vec3.atBottomCenterOf(floor[0].offset(5, 1, 5)), 0F, "porter", null);
+				porter[0] = PandoricalApi.npcs().create(level, Vec3.atBottomCenterOf(floor[0].offset(5, 1, 5)), 0F, "porter", null);
 				var parsed = porter[0].runProgram("take any from nearest barrel; put any into nearest chest");
 				check(parsed.ok(), "a golem's program did not parse for an NPC: " + parsed.problems());
 			});
@@ -135,7 +136,7 @@ public final class NpcBehaviour implements FabricClientGameTest {
 			session.onServer(server -> {
 				check(holds(session, chest[0]), "an NPC running a program did not carry the stack; its last run stopped at "
 					+ porter[0].getProgramFailure());
-				Npcd.remove(porter[0]);
+				PandoricalApi.npcs().remove(porter[0]);
 			});
 
 			// A program's on click: the player is asked on the dialog screen, and Yes hands over the bread it holds.
@@ -145,7 +146,7 @@ public final class NpcBehaviour implements FabricClientGameTest {
 				ServerPlayer player = session.player();
 				player.teleportTo(floor[0].getX() + 1.5, floor[0].getY() + 1, floor[0].getZ() + 1.5);
 				player.getInventory().clearContent();
-				baker[0] = Npcd.create(level, Vec3.atBottomCenterOf(floor[0].offset(3, 1, 1)), 0F, "baker", null);
+				baker[0] = PandoricalApi.npcs().create(level, Vec3.atBottomCenterOf(floor[0].offset(3, 1, 1)), 0F, "baker", null);
 				baker[0].setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.BREAD));
 				var parsed = baker[0].runProgram(String.join("\n", "on click", "ask Want some Bread?", "choice Yes", "say Here you go.",
 					"put bread into clicker", "choice No", "say Suit yourself.", "end", "end"));
@@ -185,7 +186,7 @@ public final class NpcBehaviour implements FabricClientGameTest {
 			session.onServer(server -> {
 				check(hasBread(session), "Yes did not get the player the bread; the NPC's last run stopped at " + baker[0].getProgramFailure());
 				check(baker[0].getMainHandItem().isEmpty(), "the NPC still holds its bread");
-				Npcd.remove(baker[0]);
+				PandoricalApi.npcs().remove(baker[0]);
 			});
 		});
 	}

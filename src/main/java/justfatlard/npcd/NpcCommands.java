@@ -1,5 +1,11 @@
 package justfatlard.npcd;
 
+import justfatlard.pandorical.api.PandoricalApi;
+import justfatlard.pandorical.npc.Npc;
+import justfatlard.pandorical.npc.NpcIndex;
+import justfatlard.pandorical.npc.Skin;
+import justfatlard.pandorical.npc.Task;
+import justfatlard.pandorical.npc.NpcSkins;
 import com.mojang.brigadier.CommandDispatcher;
 import net.minecraft.commands.arguments.DoubleArgument;
 import net.minecraft.commands.arguments.FloatArgument;
@@ -76,7 +82,7 @@ public final class NpcCommands {
 	private static final SuggestionProvider<CommandSourceStack> HANDLES = SuggestionProviders.serverOnly((server, context, builder) -> {
 		ServerPlayer player = context.getSource().entity() instanceof ServerPlayer p ? p : null;
 		boolean op = player != null ? Access.isOp(player) : context.getSource().permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
-		return SuggestionContext.suggest(NpcIndex.of(server).all().stream()
+		return SuggestionContext.suggest(PandoricalApi.npcs().all(server).stream()
 			.filter(entry -> op || player != null && entry.owner().filter(player.getUUID()::equals).isPresent())
 			.map(NpcIndex.Entry::handle)
 			.toList(), builder);
@@ -154,19 +160,19 @@ public final class NpcCommands {
 	private static int create(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
 		CommandSourceStack source = context.getSource();
 		String handle = StringArgument.getString(context, "handle");
-		if (!Npcd.isValidHandle(handle) || RESERVED.contains(handle)) {
+		if (!PandoricalApi.npcs().isValidHandle(handle) || RESERVED.contains(handle)) {
 			return fail(source, "A handle is up to 32 lower case letters, digits, _ and -, and not one of " + String.join(", ", RESERVED));
 		}
-		if (Npcd.where(source.getServer(), handle).isPresent()) return fail(source, "There is already an NPC called " + handle);
+		if (PandoricalApi.npcs().where(source.getServer(), handle).isPresent()) return fail(source, "There is already an NPC called " + handle);
 
 		ServerPlayer player = source.getPlayer();
 		if (player != null && !Access.isOp(player)) {
 			int cap = perPlayer.get(player);
-			if (NpcIndex.of(source.getServer()).ownedBy(player.getUUID()) >= cap) {
+			if (PandoricalApi.npcs().ownedBy(source.getServer(), player.getUUID()) >= cap) {
 				return fail(source, "You have made the " + cap + " NPCs this server allows each player");
 			}
 		}
-		Npc npc = Npcd.create(source.getLevel(), source.getPosition(), source.getRotation().y, handle,
+		Npc npc = PandoricalApi.npcs().create(source.getLevel(), source.getPosition(), source.getRotation().y, handle,
 			player != null && !Access.isOp(player) ? player.getUUID() : null);
 		if (player != null) npc.face(player.getEyePosition());
 		source.sendSuccess(() -> Component.literal("Made " + handle), true);
@@ -177,7 +183,7 @@ public final class NpcCommands {
 		CommandSourceStack source = context.getSource();
 		boolean op = Access.isOp(source);
 		ServerPlayer player = source.getPlayer();
-		List<NpcIndex.Entry> shown = NpcIndex.of(source.getServer()).all().stream()
+		List<NpcIndex.Entry> shown = PandoricalApi.npcs().all(source.getServer()).stream()
 			.filter(entry -> op || player != null && entry.owner().filter(player.getUUID()::equals).isPresent())
 			.toList();
 		if (shown.isEmpty()) {
@@ -185,7 +191,7 @@ public final class NpcCommands {
 			return 0;
 		}
 		for (NpcIndex.Entry entry : shown) {
-			boolean loaded = Npcd.find(source.getServer(), entry.handle()).isPresent();
+			boolean loaded = PandoricalApi.npcs().find(source.getServer(), entry.handle()).isPresent();
 			source.sendSuccess(() -> Component.literal(entry.handle()).withStyle(loaded ? ChatFormatting.WHITE : ChatFormatting.GRAY)
 				.append(Component.literal("  " + where(entry)).withStyle(ChatFormatting.GRAY)), false);
 		}
@@ -193,7 +199,7 @@ public final class NpcCommands {
 	}
 
 	private static int skins(CommandContext<CommandSourceStack> context) {
-		List<String> names = Skins.curatedNames();
+		List<String> names = SkinSources.curatedNames();
 		context.getSource().sendSuccess(() -> Component.literal(names.isEmpty()
 			? "No skins in config/npcd/skins yet"
 			: "Skins: " + String.join(", ", names)), false);
@@ -213,9 +219,9 @@ public final class NpcCommands {
 	private static Npc npc(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
 		CommandSourceStack source = context.getSource();
 		String handle = StringArgument.getString(context, "npc");
-		Optional<Npc> found = Npcd.find(source.getServer(), handle);
+		Optional<Npc> found = PandoricalApi.npcs().find(source.getServer(), handle);
 		if (found.isEmpty()) {
-			Optional<NpcIndex.Entry> entry = Npcd.where(source.getServer(), handle);
+			Optional<NpcIndex.Entry> entry = PandoricalApi.npcs().where(source.getServer(), handle);
 			throw failure(entry.isPresent()
 				? handle + " is not loaded: last seen " + where(entry.get())
 				: "No NPC called " + handle);
@@ -241,14 +247,14 @@ public final class NpcCommands {
 			npc.getHandle() + " (" + npc.getDisplayName().getString() + "), directed by " + owner,
 			"At " + npc.blockPosition().toShortString() + (npc.isIdle() ? ", idle" : ", busy"),
 			"Skin: " + npc.getSkin().kind() + (npc.getSkin().value().isEmpty() ? "" : " " + npc.getSkin().value()) + "; model: " + model,
-			"Clicks: " + npc.getClicks().size() + "; errands: " + npc.getErrands().size() + "; watches players: " + (npc.looksAtPlayers() ? "yes" : "no"));
+			"Clicks: " + Scripts.clicks(npc).size() + "; errands: " + Scripts.errands(npc).size() + "; watches players: " + (npc.looksAtPlayers() ? "yes" : "no"));
 		for (String line : lines) context.getSource().sendSuccess(() -> Component.literal(line), false);
 		return 1;
 	}
 
 	private static int remove(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
 		Npc npc = npc(context);
-		Npcd.remove(npc);
+		PandoricalApi.npcs().remove(npc);
 		context.getSource().sendSuccess(() -> Component.literal("Removed " + npc.getHandle()), true);
 		return 1;
 	}
@@ -276,12 +282,12 @@ public final class NpcCommands {
 					return 1;
 				})))
 			.then(Commands.literal("file").then(Commands.argument("name", StringArgument.word())
-				.suggests(SuggestionProviders.serverOnly((server, context, builder) -> SuggestionContext.suggest(Skins.curatedNames(), builder)))
+				.suggests(SuggestionProviders.serverOnly((server, context, builder) -> SuggestionContext.suggest(SkinSources.curatedNames(), builder)))
 				.executes(context -> {
 					Npc npc = npc(context);
 					try {
-						npc.setSkin(Skins.fromCurated(context.getSource().getServer(), StringArgument.getString(context, "name"), slim(npc)));
-					} catch (Skins.SkinException e) {
+						npc.setSkin(SkinSources.fromCurated(context.getSource().getServer(), StringArgument.getString(context, "name"), slim(npc)));
+					} catch (NpcSkins.SkinException e) {
 						return fail(context.getSource(), e.getMessage());
 					}
 					return 1;
@@ -303,10 +309,10 @@ public final class NpcCommands {
 		CommandSourceStack source = context.getSource();
 		MinecraftServer server = source.getServer();
 		source.sendSuccess(() -> Component.literal("Fetching the skin for " + npc.getHandle() + "..."), false);
-		Skins.fromUrl(server, StringArgument.getString(context, "url"), slim(npc)).whenComplete((skin, error) -> server.execute(() -> {
+		SkinSources.fromUrl(server, StringArgument.getString(context, "url"), slim(npc)).whenComplete((skin, error) -> server.execute(() -> {
 			if (error != null) {
 				Throwable cause = error instanceof java.util.concurrent.CompletionException && error.getCause() != null ? error.getCause() : error;
-				source.sendFailure(Component.literal(cause instanceof Skins.SkinException ? cause.getMessage() : "Could not fetch the skin: " + cause.getMessage()));
+				source.sendFailure(Component.literal(cause instanceof NpcSkins.SkinException ? cause.getMessage() : "Could not fetch the skin: " + cause.getMessage()));
 			} else if (!npc.isRemoved()) {
 				npc.setSkin(skin);
 				source.sendSuccess(() -> Component.literal(npc.getHandle() + " is wearing it"), false);
@@ -405,29 +411,29 @@ public final class NpcCommands {
 		return Commands.literal("click")
 			.then(Commands.literal("say").then(Commands.argument("text", StringArgument.greedyString())
 				.executes(context -> {
-					npc(context).addClick(new Npc.Click(false, StringArgument.getString(context, "text"), false));
+					Scripts.addClick(npc(context), new Scripts.Click(false, StringArgument.getString(context, "text"), false));
 					return 1;
 				})))
 			.then(Commands.literal("run").then(Commands.argument("command", StringArgument.greedyString())
 				.executes(context -> {
 					boolean op = Access.isOp(context.getSource());
-					npc(context).addClick(new Npc.Click(true, strip(StringArgument.getString(context, "command")), op));
+					Scripts.addClick(npc(context), new Scripts.Click(true, strip(StringArgument.getString(context, "command")), op));
 					context.getSource().sendSuccess(() -> Component.literal(op
 						? "A click runs it at op level, as the player who clicked"
 						: "A click runs it as the player who clicked, with no more permission than any player has"), false);
 					return 1;
 				})))
 			.then(Commands.literal("list").executes(context -> {
-				List<Npc.Click> clicks = npc(context).getClicks();
+				List<Scripts.Click> clicks = Scripts.clicks(npc(context));
 				if (clicks.isEmpty()) context.getSource().sendSuccess(() -> Component.literal("A click does nothing"), false);
-				for (Npc.Click click : clicks) {
+				for (Scripts.Click click : clicks) {
 					String line = click.command() ? "runs /" + click.text() + (click.asOp() ? " (op level)" : "") : "says " + click.text();
 					context.getSource().sendSuccess(() -> Component.literal(line), false);
 				}
 				return clicks.size();
 			}))
 			.then(Commands.literal("clear").executes(context -> {
-				npc(context).clearClicks();
+				Scripts.clearClicks(npc(context));
 				return 1;
 			}));
 	}
@@ -436,8 +442,8 @@ public final class NpcCommands {
 	private static final Set<String> QUEST_WORDS = Set.of("fetch", "deliver", "talk", "list", "clear");
 
 	private static final SuggestionProvider<CommandSourceStack> ERRAND_KEYS = SuggestionProviders.serverOnly((server, context, builder) -> {
-		Optional<Npc> npc = Npcd.find(server, StringArgument.getString(context, "npc"));
-		return SuggestionContext.suggest(npc.map(found -> found.getErrands().stream().map(Npc.Errand::key).toList()).orElse(List.of()), builder);
+		Optional<Npc> npc = PandoricalApi.npcs().find(server, StringArgument.getString(context, "npc"));
+		return SuggestionContext.suggest(npc.map(found -> Scripts.errands(found).stream().map(Scripts.Errand::key).toList()).orElse(List.of()), builder);
 	});
 
 	private static final SuggestionProvider<CommandSourceStack> ITEMS = SuggestionProviders.serverOnly((server, context, builder) ->
@@ -452,7 +458,7 @@ public final class NpcCommands {
 			.executes(NpcCommands::listErrands)
 			.then(Commands.literal("list").executes(NpcCommands::listErrands))
 			.then(Commands.literal("clear").executes(context -> {
-				npc(context).clearErrands();
+				Scripts.clearErrands(npc(context));
 				context.getSource().sendSuccess(() -> Component.literal("It offers no errands now"), false);
 				return 1;
 			}))
@@ -480,14 +486,14 @@ public final class NpcCommands {
 			.then(Commands.argument("key", StringArgument.word()).suggests(ERRAND_KEYS)
 				.then(Commands.literal("thanks").then(Commands.argument("text", StringArgument.greedyString()).executes(context -> {
 					Npc npc = npc(context);
-					npc.putErrand(errand(context, npc).withThanks(StringArgument.getString(context, "text")));
+					Scripts.putErrand(npc, errand(context, npc).withThanks(StringArgument.getString(context, "text")));
 					return 1;
 				})))
 				.then(Commands.literal("reward").executes(context -> {
 					Npc npc = npc(context);
-					Npc.Errand errand = errand(context, npc);
+					Scripts.Errand errand = errand(context, npc);
 					ItemStack held = context.getSource().getPlayerOrException().getMainHandItem().copy();
-					npc.putErrand(errand.withReward(held));
+					Scripts.putErrand(npc, errand.withReward(held));
 					context.getSource().sendSuccess(() -> Component.literal(held.isEmpty()
 						? errand.key() + " hands over nothing at the end"
 						: errand.key() + " hands over " + held.getCount() + " " + held.getHoverName().getString() + " at the end"), false);
@@ -499,7 +505,7 @@ public final class NpcCommands {
 				.then(Commands.literal("remove").executes(context -> {
 					Npc npc = npc(context);
 					String key = StringArgument.getString(context, "key");
-					if (!npc.removeErrand(key)) throw failure(npc.getHandle() + " has no errand called " + key);
+					if (!Scripts.removeErrand(npc, key)) throw failure(npc.getHandle() + " has no errand called " + key);
 					return 1;
 				})));
 	}
@@ -508,41 +514,41 @@ public final class NpcCommands {
 		Npc npc = npc(context);
 		CommandSourceStack source = context.getSource();
 		String key = StringArgument.getString(context, "key");
-		if (!Npcd.isValidHandle(key) || QUEST_WORDS.contains(key)) {
+		if (!PandoricalApi.npcs().isValidHandle(key) || QUEST_WORDS.contains(key)) {
 			throw failure("An errand's key is up to 32 lower case letters, digits, _ and -, and not one of " + String.join(", ", QUEST_WORDS));
 		}
 		if (!target.isEmpty()) {
 			if (target.equals(npc.getHandle())) throw failure("An errand goes to another NPC, not back to " + npc.getHandle());
-			if (Npcd.where(source.getServer(), target).isEmpty()) throw failure("No NPC called " + target);
+			if (PandoricalApi.npcs().where(source.getServer(), target).isEmpty()) throw failure("No NPC called " + target);
 		}
 		// Asked again with the same key, it is rewritten in place and keeps what was said and given at the end.
-		Optional<Npc.Errand> was = npc.getErrand(key);
-		npc.putErrand(new Npc.Errand(key, kind, items, target, StringArgument.getString(context, "ask"),
-			was.map(Npc.Errand::thanks).orElse(""), was.map(Npc.Errand::reward).orElse(ItemStack.EMPTY),
-			was.map(Npc.Errand::repeatable).orElse(false)));
+		Optional<Scripts.Errand> was = Scripts.errand(npc, key);
+		Scripts.putErrand(npc, new Scripts.Errand(key, kind, items, target, StringArgument.getString(context, "ask"),
+			was.map(Scripts.Errand::thanks).orElse(""), was.map(Scripts.Errand::reward).orElse(ItemStack.EMPTY),
+			was.map(Scripts.Errand::repeatable).orElse(false)));
 		source.sendSuccess(() -> Component.literal(justfatlard.npcd.quests.Quests.available()
 			? npc.getHandle() + " offers " + key + " to whoever clicks it"
 			: npc.getHandle() + " keeps " + key + ", but offers it to nobody until Village Quests is installed"), false);
 		return 1;
 	}
 
-	private static Npc.Errand errand(CommandContext<CommandSourceStack> context, Npc npc) throws CommandSyntaxException {
+	private static Scripts.Errand errand(CommandContext<CommandSourceStack> context, Npc npc) throws CommandSyntaxException {
 		String key = StringArgument.getString(context, "key");
-		return npc.getErrand(key).orElseThrow(() -> failure(npc.getHandle() + " has no errand called " + key));
+		return Scripts.errand(npc, key).orElseThrow(() -> failure(npc.getHandle() + " has no errand called " + key));
 	}
 
 	private static int repeatable(CommandContext<CommandSourceStack> context, boolean on) throws CommandSyntaxException {
 		Npc npc = npc(context);
-		npc.putErrand(errand(context, npc).withRepeatable(on));
+		Scripts.putErrand(npc, errand(context, npc).withRepeatable(on));
 		return 1;
 	}
 
 	private static int listErrands(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
 		Npc npc = npc(context);
-		List<Npc.Errand> errands = npc.getErrands();
+		List<Scripts.Errand> errands = Scripts.errands(npc);
 		CommandSourceStack source = context.getSource();
 		if (errands.isEmpty()) source.sendSuccess(() -> Component.literal(npc.getHandle() + " offers no errands"), false);
-		for (Npc.Errand errand : errands) {
+		for (Scripts.Errand errand : errands) {
 			String what = switch (errand.kind()) {
 				case "fetch" -> "bring " + errand.items().getCount() + " " + errand.items().getHoverName().getString();
 				case "deliver" -> "carry " + errand.items().getHoverName().getString() + " to " + errand.target();
