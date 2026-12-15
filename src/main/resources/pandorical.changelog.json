@@ -5,6 +5,9 @@
 	],
 	"group": "Together",
 	"versions": {
+		"0.2.1": [
+			"Its command says what it is for, on its page in the mod menu."
+		],
 		"0.2.0": [
 			"npcd is now the op's tool for making and scripting NPCs in game. The NPCs themselves have moved into Pandorical, so other mods can make them too, and every NPC made with 0.1 carries over with its skin, program, clicks and errands."
 		],
