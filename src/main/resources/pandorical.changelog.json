@@ -28,9 +28,6 @@
 			"A skin image's size is read from its header before it is decoded, so a small file claiming to be enormous is refused instead of eating the server's memory, and only a png is taken.",
 			"A fetched skin is written to a temporary file and moved into place, so a crash mid-write never leaves a torn image the npc wears forever."
 		],
-		"0.1.1": [
-			"Describes itself in one shorter line of what it adds."
-		],
 		"0.1.0": [
 			"NPCs: made with /npc by ops and players they grant, dressed in any skin and, on Pandorical clients, any model, and told to walk, follow, look, talk, wait, swing and pose, now or one after another."
 		]
