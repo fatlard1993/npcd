@@ -18,6 +18,7 @@ public class Main implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		justfatlard.pandorical.api.PandoricalApi.commandHelp().describe("/npc", "Make NPCs and direct them: their looks, where they walk, what they say, and quests they give");
 		Access.init();
 		Scripts.register();
 		PandoricalApi.content().registerModAssets(MOD_ID);
