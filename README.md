@@ -17,8 +17,6 @@ The game already has a figure that wears a player's skin and holds a pose: the m
 
 An NPC never despawns and picks no fights. Blows do not hurt it and nothing shoves it. `/kill` and the void still take it.
 
-Server-side, with Pandorical. A vanilla client sees NPCs as mannequins. They still walk and talk, and a skin taken from an account's name still shows. Image skins and models need Pandorical on the client.
-
 ## Who May Make Them
 
 Ops may, and may direct every NPC. Anyone else may once an op grants it:
@@ -55,7 +53,7 @@ This puts an NPC called `guide` where you stand, facing you. The handle (`guide`
 | `/npc guide arms slim` / `wide` | Three-pixel or four-pixel arms, for an image skin |
 | `/npc guide equip <slot>` | What is in your hand, moved onto it: `head`, `chest`, `legs`, `feet`, `mainhand`, `offhand`. An empty hand takes the slot off and gives it back |
 
-Vanilla clients see an image skin as the default skin. A URL must be a plain address on the open internet. The server does not fetch from its own machine or any network it sits on, a carrier-grade NAT or tailnet range included, does not follow redirects, and reads nothing over 64 KB.
+A URL must be a plain address on the open internet, 64 KB at most.
 
 **Models.** Any entity model a mod on the server ships, in Pandorical's model format, can be worn:
 
@@ -77,7 +75,7 @@ The number scales how big it is drawn, not what can be hit. `wearing` puts anoth
 /npc guide disguise reset
 ```
 
-It walks, looks and swings as that mob, at that mob's size, holding what the NPC holds, with its name over it. Only the look changes: what can be hit, what it does and how it sounds stay the NPC's. A disguise is drawn over a model. Players need Pandorical on their client to see either; anyone without it sees the skin.
+It walks, looks and swings as that mob, at that mob's size, holding what the NPC holds, with its name over it. Only the look changes: what can be hit, what it does and how it sounds stay the NPC's. A disguise is drawn over a model.
 
 ## Telling It What To Do
 
@@ -135,7 +133,7 @@ An NPC can run a program, round and round: the same programs [Copper Golem Worke
 
 Steps go between `;`. The language is the golem's own: `take`, `put`, `pick up`, `throw toward`, `use`, `use on`, `break`, `place`, `place on`, `walk to`, `look at`, `wait`, `repeat` and `if` with their `end`, and `when powered` or `while powered` to run on a signal. Copper Golem Workers' readme has the whole language. An NPC also has a step a golem does not, `say <words>`, said in chat to everyone within 32 blocks as it would say it by command. And it does not `sort`. `on click`, `ask`, `show` and `choice` are for [answering a click](#answering-a-click). A run that cannot go on stops, puts back what it was carrying, and goes home (where it was given the program) to start over. `/npc porter program` says which step stopped it and why.
 
-An NPC works with its maker's rights. It opens and breaks only what they could. A container named to a key stays shut to it. So does a chest or door locked against its maker with Chest Utils or More Doors, and a block someone else glued with Kragle. An NPC an op made belongs to nobody. It opens only what is open to everyone and breaks nothing anyone has locked: an op's NPC is not a key to the server.
+An NPC works with its maker's rights. It opens and breaks only what they could. A container named to a key stays shut to it. So does a chest or door locked against its maker with Chest Utils or Moredoor, and a block someone else glued with Kragle. An NPC an op made belongs to nobody. It opens only what is open to everyone and breaks nothing anyone has locked: an op's NPC is not a key to the server.
 
 Tasks come first. Tell an NPC running a program to walk somewhere or say something and it does that. The program waits, then picks up where it left off.
 
@@ -188,20 +186,30 @@ A click on the NPC opens the conversation on the dialog screen, with what to bri
 
 The errand goes in the player's quest book among the three they can carry, and is reminded of like a villager's. Finishing one the first time earns standing with the village whose bell is nearest the NPC that gave it. An NPC out of reach of any bell gives standing to nobody, and its errands count all the same. Walking away from one costs that village a little, and takes back anything the NPC handed over for it. A removed NPC calls off every errand from it or to it. Like any quest, an errand does not last through a server restart; something an NPC handed over that is still in the player's pack is known again when they take the errand back on, and not handed over twice.
 
-Only ops set errands, since they earn standing and hand over rewards. A player needs Pandorical on their client to answer the dialog screen. Without Village Quests, errands are kept on the NPC and saved, and offered to nobody until it is installed.
+Only ops set errands, since they earn standing and hand over rewards. Without Village Quests, errands are kept on the NPC and saved, and offered to nobody until it is installed.
 
-## For Other Mods
+## For server owners
 
-Mods make and script NPCs from code through Pandorical's `PandoricalApi.npcs()`, described in [Pandorical's DEVELOPMENT.md](https://github.com/fatlard1993/pandorical/blob/main/DEVELOPMENT.md#npcs). An NPC a mod makes can still be directed with `/npc` like any other.
-
-## Updating from 0.1
-
-NPCs made with npcd 0.1 come through as they were: their handles, looks, programs, clicks and errands. The NPCs moved into Pandorical, so update Pandorical with this mod.
-
-## Installation
+### Installation
 
 Drop the jar in the server's `mods/` folder with Pandorical and Fabric API. It targets the versions in this mod's `gradle.properties`. Players install nothing, though Pandorical on their side shows image skins and models.
 
-## License
+### What a client without Pandorical sees
+
+Server-side, with Pandorical. A vanilla client sees NPCs as mannequins. They still walk and talk, and a skin taken from an account's name still shows. Image skins, models and disguises need Pandorical on the client: a vanilla client sees an image skin as the default skin, and a model or disguise as the skin under it. A player needs Pandorical on their client to answer an errand's dialog screen.
+
+### Skins from a URL
+
+The server does not fetch from its own machine or any network it sits on, a carrier-grade NAT or tailnet range included, does not follow redirects, and reads nothing over 64 KB.
+
+### For other mods
+
+Mods make and script NPCs from code through Pandorical's `PandoricalApi.npcs()`, described in [Pandorical's DEVELOPMENT.md](https://github.com/fatlard1993/pandorical/blob/main/DEVELOPMENT.md#npcs). An NPC a mod makes can still be directed with `/npc` like any other.
+
+### Updating from 0.1
+
+NPCs made with npcd 0.1 come through as they were: their handles, looks, programs, clicks and errands. The NPCs moved into Pandorical, so update Pandorical with this mod.
+
+### License
 
 MIT
