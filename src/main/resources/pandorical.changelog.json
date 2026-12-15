@@ -6,8 +6,7 @@
 	"group": "Together",
 	"versions": {
 		"0.2.0": [
-			"npcd is now the op's tool for making and scripting NPCs in game. The NPCs themselves have moved into Pandorical, so other mods can make them too, and every NPC made with 0.1 carries over with its skin, program, clicks and errands.",
-			"Needs Pandorical 15.48.0."
+			"npcd is now the op's tool for making and scripting NPCs in game. The NPCs themselves have moved into Pandorical, so other mods can make them too, and every NPC made with 0.1 carries over with its skin, program, clicks and errands."
 		],
 		"0.1.6": [
 			"An NPC walks around brittle ice and icicles instead of cracking or climbing them, and keeps out of what the game's pathfinding tags say hurts."
@@ -16,8 +15,7 @@
 			"Runs on Minecraft 26.4, and builds against Fabric API 0.169.2 and Loader 0.20.1, the suite's pin; /npc now shows for every player and refuses those not granted NPCs, since 26.4 commands can only hide behind fixed permission levels."
 		],
 		"0.1.4": [
-			"An NPC can be drawn as any mob.",
-			"Needs Pandorical 15.45.1, for disguises."
+			"An NPC can be drawn as any mob."
 		],
 		"0.1.3": [
 			"An NPC's program says what a click does.",
