@@ -4,7 +4,7 @@
 
 Characters for your world: shopkeepers, guides, quest givers, a crowd for a scene. They wear any skin, and on Pandorical clients any model, and they walk, turn, talk and answer a click. This mod is how you make and script them in game, with commands from chat, a function or a command block. The NPCs themselves are [Pandorical](https://github.com/fatlard1993/pandorical)'s, which other mods use to put characters of their own in the world.
 
-## What This Mod Does
+## What this mod does
 
 The game already has a figure that wears a player's skin and holds a pose: the mannequin. It cannot go anywhere or do anything. An NPC is a mannequin that can:
 
@@ -19,7 +19,7 @@ The game already has a figure that wears a player's skin and holds a pose: the m
 
 An NPC never despawns and picks no fights. Blows do not hurt it and nothing shoves it. `/kill` and the void still take it.
 
-## Who May Make Them
+## Who may make them
 
 Ops may, and may direct every NPC. Anyone else may once an op grants it:
 
@@ -30,7 +30,7 @@ Ops may, and may direct every NPC. Anyone else may once an op grants it:
 
 A permissions mod can grant it instead, with the node `npcd-justfatlard:create`. A granted player directs only the NPCs they made, and makes no more than the server setting **NPCs each player may make** allows (5 to start with). Players without the grant do not see `/npc` at all.
 
-## Making One
+## Making one
 
 ```
 /npc create guide
@@ -44,7 +44,7 @@ This puts an NPC called `guide` where you stand, facing you. The handle (`guide`
 
 `/npc list` lists the NPCs you can direct and where they are. One whose chunk is not loaded is shown grey, with where it was last seen. `/npc guide info` says more about one. `/npc guide tp <pos>` moves it there at once. `/npc guide remove` takes it away for good.
 
-## Dressing It
+## Dressing it
 
 | Command | What it wears |
 |---|---|
@@ -79,7 +79,7 @@ The number scales how big it is drawn, not what can be hit. `wearing` puts anoth
 
 It walks, looks and swings as that mob, at that mob's size, holding what the NPC holds, with its name over it. Only the look changes: what can be hit, what it does and how it sounds stay the NPC's. A disguise is drawn over a model.
 
-## Telling It What To Do
+## Telling it what to do
 
 ```
 /npc guide walk 120 64 -30
@@ -133,13 +133,13 @@ An NPC can run a program, round and round: the same programs [Copper Golem Worke
 /npc porter program clear
 ```
 
-Steps go between `;`. The language is the golem's own: `take`, `put`, `pick up`, `throw toward`, `use`, `use on`, `break`, `place`, `place on`, `walk to`, `look at`, `wait`, `repeat` and `if` with their `end`, and `when powered` or `while powered` to run on a signal. Copper Golem Workers' readme has the whole language. An NPC also has a step a golem does not, `say <words>`, said in chat to everyone within 32 blocks as it would say it by command. And it does not `sort`. `on click`, `ask`, `show` and `choice` are for [answering a click](#answering-a-click). A run that cannot go on stops, puts back what it was carrying, and goes home (where it was given the program) to start over. `/npc porter program` says which step stopped it and why.
+Steps go between `;`. The language is the golem's own: `take`, `put`, `pick up`, `throw toward`, `use`, `use on`, `break`, `place`, `place on`, `walk to`, `look at`, `wait`, `repeat` and `if` with their `end`, and `when powered` or `while powered` to run on a signal. [Copper Golem Workers' readme](https://github.com/fatlard1993/copper-golem-workers#writing-one) has the whole language. An NPC also has a step a golem does not, `say <words>`, said in chat to everyone within 32 blocks as it would say it by command. And it does not `sort`. `on click`, `ask`, `show` and `choice` are for [answering a click](#answering-a-click). A run that cannot go on stops, puts back what it was carrying, and goes home (where it was given the program) to start over. `/npc porter program` says which step stopped it and why.
 
-An NPC works with its maker's rights. It opens and breaks only what they could. A container named to a key stays shut to it. So does a chest or door locked against its maker with Chest Utils or Moredoor, and a block someone else glued with Kragle. An NPC an op made belongs to nobody. It opens only what is open to everyone and breaks nothing anyone has locked: an op's NPC is not a key to the server.
+An NPC works with its maker's rights. It opens and breaks only what they could. A container named to a key stays shut to it. So does a chest or door locked against its maker with [Chest Utils](https://github.com/fatlard1993/chest-utils) or [Moredoor](https://github.com/fatlard1993/moredoor), and a block someone else glued with [Kragle](https://github.com/fatlard1993/kragle). An NPC an op made belongs to nobody. It opens only what is open to everyone and breaks nothing anyone has locked: an op's NPC is not a key to the server.
 
 Tasks come first. Tell an NPC running a program to walk somewhere or say something and it does that. The program waits, then picks up where it left off.
 
-## Answering a Click
+## Answering a click
 
 ```
 /npc guide click say Looking for the market? Head east.
@@ -158,9 +158,9 @@ A program can answer a click instead, with lines of its own and a question on th
 /npc baker program set on click; look at clicker; ask Want some Bread?; choice Yes; say Here you go.; give bread to clicker; choice No; say Suit yourself.; end; end
 ```
 
-`on click` runs the lines down to its `end` when a player right-clicks, `on click with <item>` only for one holding that, and the program carries on from the top after. Inside, `clicker` is the player who clicked: `look at clicker`, `take <item> from clicker` for a payment, `give <item> to clicker` to hand over what the NPC holds, `trade <item> for [count] <item>` to sell it, `if clicker holding <item>`. With [Player Trade](https://github.com/fatlard1993/player-trade) installed, a give and a trade open its trade screen, the NPC's side named after it. `ask <words>` shows the question on Pandorical's dialog screen with a button for each `choice` down to its `end`, and runs the lines under the one pressed. `show <screen>` opens a screen of your own instead, written as a JSON file in a datapack (`show mypack:shop` opens `data/mypack/pandorical/screens/shop.json`), each `choice` naming one of its buttons; the format is in [Pandorical's guide](https://github.com/fatlard1993/pandorical/blob/main/DEVELOPMENT.md#screen-files). A program with an `on click` for what the player holds answers before the clicks set above; one without leaves them to answer. Copper Golem Workers' readme has the whole of it, under Clicks and Questions.
+`on click` runs the lines down to its `end` when a player right-clicks, `on click with <item>` only for one holding that, and the program carries on from the top after. Inside, `clicker` is the player who clicked: `look at clicker`, `take <item> from clicker` for a payment, `give <item> to clicker` to hand over what the NPC holds, `trade <item> for [count] <item>` to sell it, `if clicker holding <item>`. With [Player Trade](https://github.com/fatlard1993/player-trade) installed, a give and a trade open its trade screen, the NPC's side named after it. `ask <words>` shows the question on Pandorical's dialog screen with a button for each `choice` down to its `end`, and runs the lines under the one pressed. `show <screen>` opens a screen of your own instead, written as a JSON file in a datapack (`show mypack:shop` opens `data/mypack/pandorical/screens/shop.json`), each `choice` naming one of its buttons; the format is in [Pandorical's guide](https://github.com/fatlard1993/pandorical/blob/main/DEVELOPMENT.md#screen-files). A program with an `on click` for what the player holds answers before the clicks set above; one without leaves them to answer. Copper Golem Workers' readme has the whole of it, under [Clicks and Questions](https://github.com/fatlard1993/copper-golem-workers#clicks-and-questions).
 
-## Giving Quests
+## Giving quests
 
 With [Village Quests](https://github.com/fatlard1993/village-quests) on the server, an op can give an NPC errands to offer, written by hand: a grandmother who wants wheat for her bread, then sends you to tell grandpa supper's on.
 
@@ -194,7 +194,7 @@ Only ops set errands, since they earn standing and hand over rewards. Without Vi
 
 ### Installation
 
-Drop the jar in the server's `mods/` folder with Pandorical and Fabric API. It targets the versions in this mod's `gradle.properties`. Players install nothing, though Pandorical on their side shows image skins and models.
+Drop the jar in the server's `mods/` folder with Pandorical and [Fabric API](https://modrinth.com/mod/fabric-api). It targets the versions in this mod's `gradle.properties`. Players install nothing, though Pandorical on their side shows image skins and models.
 
 ### What a client without Pandorical sees
 
