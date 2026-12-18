@@ -4,6 +4,8 @@
 
 Characters for your world: shopkeepers, guides, quest givers, a crowd for a scene. They wear any skin, and on Pandorical clients any model, and they walk, turn, talk and answer a click. This mod is how you make and script them in game, with commands from chat, a function or a command block. The NPCs themselves are [Pandorical](https://github.com/fatlard1993/pandorical)'s, which other mods use to put characters of their own in the world.
 
+![A market stall with a red and white awning, Mabel the Grocer behind the counter with a cake and a lantern, Captain Brand in iron armour with a spear and shield on one side, and The Guide dressed as a villager holding a map on the other, each with a name over their head](screenshots/market.jpg)
+
 ## What this mod does
 
 The game already has a figure that wears a player's skin and holds a pose: the mannequin. It cannot go anywhere or do anything. An NPC is a mannequin that can:

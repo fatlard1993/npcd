@@ -11,7 +11,8 @@
 			"justfatlard.npcd.gametest.SmokeTest",
 			"justfatlard.npcd.gametest.NpcBehaviour",
 			"justfatlard.npcd.gametest.SkinSafety",
-			"justfatlard.npcd.gametest.GivesQuests"
+			"justfatlard.npcd.gametest.GivesQuests",
+			"justfatlard.npcd.gametest.Showcase"
 		]
 	},
 	"depends": {
