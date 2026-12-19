@@ -36,18 +36,23 @@ Ops may, and may direct every NPC. Anyone else may once an op grants it.
 
 Each of these drops whatever the NPC was doing and does this now. Put `then` in front and it is done after everything already queued instead, which is how you write a script. An NPC can run a program, round and round: the same programs [Copper Golem Workers](https://github.com/fatlard1993/copper-golem-workers) golems run. With [Village Quests](https://github.com/fatlard1993/village-quests) on the server, an op can give an NPC errands to offer, written by hand.
 
+## Hide in the crowd
+
+With [PvP Dimensions](https://github.com/fatlard1993/pvp-dimensions) installed, NPCs have a game: one player hides in a wandering crowd that all wears their face, and the rest have to find them with a hit. Every wrong hit is a strike. Everyone takes a turn at hiding, and the most rounds won takes the game.
+
 ## Learn more
 
 - [Making and dressing an NPC](docs/making.md): who may make them, handles and names, listing and removing NPCs, skins, equipment, models and disguises.
 - [Telling it what to do](docs/directing.md): every step an NPC takes, scripts with `then`, and what happens when one cannot go on.
 - [Programs and clicks](docs/programs.md): programs, the maker's rights an NPC works with, and answering a click with a line, a command or a question.
 - [Giving quests](docs/quests.md): writing errands for players with Village Quests.
+- [Hide in the crowd](docs/crowd.md): the game with PvP Dimensions, how a round goes, and its settings.
 
 ## For server owners
 
 ### Installation
 
-Drop the jar in the server's `mods/` folder with Pandorical and [Fabric API](https://modrinth.com/mod/fabric-api). It targets the versions in this mod's `gradle.properties`. Players install nothing, though Pandorical on their side shows image skins and models.
+Drop the jar in the server's `mods/` folder with Pandorical and [Fabric API](https://modrinth.com/mod/fabric-api). [PvP Dimensions](https://github.com/fatlard1993/pvp-dimensions), where installed, plays hide in the crowd. It targets the versions in this mod's `gradle.properties`. Players install nothing, though Pandorical on their side shows image skins and models.
 
 ### What a client without Pandorical sees
 

@@ -18,6 +18,9 @@
 	"entrypoints": {
 		"main": [
 			"justfatlard.npcd.Main"
+		],
+		"pvp-dimensions-game": [
+			"justfatlard.npcd.crowd.HideInTheCrowd"
 		]
 	},
 	"depends": {
@@ -28,7 +31,8 @@
 		"fabric-api": "${fabricApiVersion}"
 	},
 	"suggests": {
-		"village-quests-justfatlard": "*"
+		"village-quests-justfatlard": "*",
+		"pvp-dimensions-justfatlard": "*"
 	},
 	"custom": {
 		"modmenu": {

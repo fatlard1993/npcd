@@ -18,7 +18,33 @@ loom {
 // Smoke and full gametests, configured once for the whole suite in Pandorical.
 apply from: file("../pandorical/gametest.gradle")
 
+// A sibling mod's jar, by the version its own gradle.properties declares rather than one written
+// down here: a pinned name kept compiling green against the jar an old build left behind. One that is
+// not checked out beside this one, or not built, stops the build, naming it.
+//
+// Called with its gradle.properties path written out in full: the suite's release script finds which
+// siblings to clone and build by searching this file for those paths.
+def siblingJar = { String path ->
+	def properties = file(path)
+	def name = properties.parentFile.name
+	if (!properties.exists()) throw new GradleException("${name} is not checked out beside this mod. Clone it into ../${name} and build it first.")
+	def props = new Properties()
+	properties.withInputStream { props.load(it) }
+	def jar = file("../${name}/build/libs/${props.getProperty("mod_id")}-${props.getProperty("mod_version")}.jar")
+	if (!jar.exists()) {
+		throw new GradleException("${name} ${props.getProperty("mod_version")} is not built. Run `mc-build ${name}`" +
+			" (or ./gradlew build in ../${name}) first.")
+	}
+	return jar
+}
+
 dependencies {
+	// Hide in the crowd is a game of PvP Dimensions, compiled against its API and declared as its
+	// entrypoint, so it loads only where that mod is installed. On the tests' runtime to play it.
+	def pvpDimensions = siblingJar("../pvp-dimensions/gradle.properties")
+	compileOnly files(pvpDimensions)
+	gametestCompileOnly files(pvpDimensions)
+	gametestRuntimeOnly files(pvpDimensions)
 
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"

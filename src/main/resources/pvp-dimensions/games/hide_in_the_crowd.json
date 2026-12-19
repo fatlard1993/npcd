@@ -1,0 +1,25 @@
+{
+  "pvp_preset": 1,
+  "needs": [],
+  "preset": {
+    "name": "Hide in the crowd",
+    "icon": "minecraft:player_head",
+    "goal": "game",
+    "game": "npcd-justfatlard:hide_in_the_crowd",
+    "pvp": false,
+    "mode": "ffa",
+    "name_tags": "hidden",
+    "entry_kit": [],
+    "game_mode": "adventure",
+    "mobs": "off",
+    "life": 20,
+    "size": 3,
+    "world": "overworld",
+    "shape": "flat",
+    "flat_features": false,
+    "structures": false,
+    "biome": "minecraft:plains",
+    "weather": "clear",
+    "spawn": "center"
+  }
+}

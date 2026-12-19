@@ -5,6 +5,9 @@
 	],
 	"group": "Together",
 	"versions": {
+		"0.3.0": [
+			"Hide in the crowd, with PvP Dimensions: one player hides in a wandering crowd that all wears their face, and the rest find them with a hit. Every wrong hit is a strike, running or standing still rings a bell, and the most rounds won takes it."
+		],
 		"0.2.1": [
 			"Its command says what it is for, on its page in the mod menu."
 		],
