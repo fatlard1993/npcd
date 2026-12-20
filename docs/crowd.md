@@ -2,6 +2,8 @@
 
 With [PvP Dimensions](https://github.com/fatlard1993/pvp-dimensions) on the server, NPCs have a game of their own for two players or more. One of you hides in a crowd of wandering NPCs, every one of them wearing the hider's face. The rest have to find them.
 
+![A round of hide in the crowd on open grass: twenty NPCs wandering the field, every one of them in the same Steve skin, the hider's, with nothing to tell which is which](../screenshots/hide_in_the_crowd.jpg)
+
 An admin makes a preset of it under **From other mods** among the kinds of match, and players join it like any arena. It starts on flat open ground with names over heads hidden and PvP off: nobody is ever hurt.
 
 ## A round

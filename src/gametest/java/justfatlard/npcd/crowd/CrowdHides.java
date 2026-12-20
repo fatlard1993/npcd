@@ -7,12 +7,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
+import justfatlard.pandorical.api.PandoricalApi;
+import justfatlard.pandorical.gametest.Pictures;
 import justfatlard.pandorical.gametest.Smoke;
 import justfatlard.pandorical.npc.Npc;
 import justfatlard.pvp_dimensions.api.GameRun;
 import justfatlard.pvp_dimensions.api.Setting;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerConnection;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.entity.FakePlayer;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.core.BlockPos;
@@ -40,6 +45,7 @@ public final class CrowdHides implements FabricClientGameTest {
 	private static final int FLOOR = 32;
 	private static final int CROWD = 8;
 	private static final int STRIKES = 2;
+	private static final long SEED = 20261219L;
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
@@ -180,7 +186,72 @@ public final class CrowdHides implements FabricClientGameTest {
 				check(!slowed(session.player()), "the test's player is still slowed after the game");
 			});
 		});
+		if (Pictures.wanted()) picture(context);
 		System.out.println("[npcd test] PASSED CrowdHides");
+	}
+
+	/**
+	 * The hide in the crowd page's picture: a round under way on open grass, the crowd at its
+	 * default size all in the hider's face, seen as a seeker sees it once the count is done. The
+	 * hider is a fake player, which no client draws, so somewhere in it is nobody to find; the
+	 * crowd is the game's own, made, dressed and walked by it.
+	 */
+	private static void picture(ClientGameTestContext context) {
+		try (TestSingleplayerContext world = Pictures.world(context, SEED)) {
+			TestServerContext server = world.getServer();
+			TestServerConnection connection = world.getConnection();
+			server.waitFor(s -> PandoricalApi.isContentReady(connection.getServerPlayer()));
+			Pictures.stage(context, server, Pictures.MORNING);
+
+			BlockPos spawn = server.computeOnServer(s -> connection.getServerPlayer().blockPosition());
+			BlockPos plains = server.computeOnServer(s -> Pictures.flattest(s.overworld(), spawn, "minecraft:plains", 800, 48));
+			check(plains != null, "no plains near spawn on seed " + SEED);
+			server.runCommand("tp @a %d 200 %d".formatted(plains.getX(), plains.getZ()));
+			Pictures.settle(context, connection);
+			BlockPos ground = server.computeOnServer(s -> Pictures.dryGround(s.overworld(), plains.getX(), plains.getZ(), 24));
+			check(ground != null, "no dry ground in the plains at " + plains);
+			server.runOnServer(s -> Pictures.clearAround(s.overworld(), ground, 28, 16));
+			int x = ground.getX(), y = ground.getY(), z = ground.getZ();
+			// The arena's flat open ground, a little wider than the game's.
+			server.runCommand("fill %d %d %d %d %d %d minecraft:grass_block".formatted(x - 22, y - 2, z - 22, x + 22, y - 1, z + 22));
+			server.runCommand("fill %d %d %d %d %d %d minecraft:air".formatted(x - 22, y, z - 22, x + 22, y + 6, z + 22));
+
+			HideInTheCrowd game = new HideInTheCrowd();
+			TestRun[] run = new TestRun[1];
+			server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				FakePlayer hider = FakePlayer.get(level, new GameProfile(UUID.nameUUIDFromBytes("crowd-hider".getBytes()), "Juniper"));
+				FakePlayer seeker = FakePlayer.get(level, new GameProfile(UUID.nameUUIDFromBytes("crowd-seeker".getBytes()), "Rowan"));
+				hider.setPos(x + 0.5, y, z + 0.5);
+				seeker.setPos(x + 0.5, y, z + 14.5);
+				run[0] = new TestRun(level, new BlockPos(x, y, z), List.of(hider, seeker));
+				run[0].numbers.put(HideInTheCrowd.CROWD.key(), HideInTheCrowd.CROWD.byDefault());
+				run[0].numbers.put(HideInTheCrowd.ROUND.key(), HideInTheCrowd.ROUND.byDefault());
+				game.begin(run[0]);
+				game.joined(run[0], hider);
+				game.joined(run[0], seeker);
+				// The seeker has had a turn, so the hider is the one picked.
+				game.state(run[0]).hidden.add(seeker.getUUID());
+				game.tick(run[0]);
+				for (int i = 0; i < HideInTheCrowd.COUNT; i++) game.tick(run[0]);
+				check(game.state(run[0]).phase == HideInTheCrowd.Phase.SEEKING, "the round is not on for its picture");
+			});
+			try {
+				// Some seconds of the game's own, for the crowd to spread out and walk.
+				for (int second = 0; second < 8; second++) {
+					context.waitTicks(20);
+					server.runOnServer(s -> game.tick(run[0]));
+				}
+				// A seeker's eye at the edge of the ground, a little above the crowd, narrow so it fills the frame.
+				Pictures.look(server, new Vec3(x + 0.5, y + 2.5, z + 21.5), new Vec3(x + 0.5, y + 0.6, z - 1.5));
+				int fov = context.computeOnClient(client -> client.options.fov().get());
+				context.runOnClient(client -> client.options.fov().set(50));
+				Pictures.shoot(context, connection, "hide_in_the_crowd");
+				context.runOnClient(client -> client.options.fov().set(fov));
+			} finally {
+				server.runOnServer(s -> game.end(run[0]));
+			}
+		}
 	}
 
 	private static void dressedAs(HideInTheCrowd.State state, ServerPlayer hider) {
@@ -216,7 +287,7 @@ public final class CrowdHides implements FabricClientGameTest {
 		private final BlockPos center;
 		private final List<ServerPlayer> players;
 		private final CompoundTag data = new CompoundTag();
-		private final Map<String, Integer> numbers = new HashMap<>(Map.of(
+		final Map<String, Integer> numbers = new HashMap<>(Map.of(
 			HideInTheCrowd.CROWD.key(), CROWD, HideInTheCrowd.ROUND.key(), 30, HideInTheCrowd.STRIKES.key(), STRIKES));
 		final List<String> said = new ArrayList<>();
 		@Nullable ServerPlayer winner;
