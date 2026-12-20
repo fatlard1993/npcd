@@ -28,8 +28,6 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.scores.PlayerTeam;
-import net.minecraft.world.scores.Team;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -43,7 +41,7 @@ import org.jspecify.annotations.Nullable;
  * long or straying from the crowd rings a bell where they are.
  *
  * <p>A game of PvP Dimensions, loaded only where that mod is, by its {@code pvp-dimensions-game}
- * entrypoint. Its preset turns PvP off and hides names over heads; hits are heard here, before any
+ * entrypoint. Its preset turns PvP off, it hides names over heads whatever a host sets, and hits are heard here, before any
  * damage, so nobody is ever hurt.
  */
 public final class HideInTheCrowd implements ArenaGame {
@@ -90,7 +88,6 @@ public final class HideInTheCrowd implements ArenaGame {
 		int jumps;
 		int bellWait;
 		int bells;
-		boolean warnedNames;
 
 		State(GameRun run) {
 			this.run = run;
@@ -147,6 +144,12 @@ public final class HideInTheCrowd implements ArenaGame {
 		keepCrowd(state(run));
 	}
 
+	/** Names over heads would give the hider away, whatever a host sets. */
+	@Override
+	public boolean hidesNames() {
+		return true;
+	}
+
 	@Override
 	public void joined(GameRun run, ServerPlayer player) {
 		State state = state(run);
@@ -154,6 +157,8 @@ public final class HideInTheCrowd implements ArenaGame {
 			slow(player);
 			return;
 		}
+		// Arrived while the seekers count: eyes shut for the rest of it, as theirs are.
+		if (state.phase == Phase.COUNTING) player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, (state.left + 1) * 20, 0, false, false));
 		if (state.phase == Phase.COUNTING || state.phase == Phase.SEEKING) {
 			player.sendSystemMessage(Component.literal(nameOf(state) + " is hiding in the crowd. Hit them to win the round; "
 				+ run.number(STRIKES) + " wrong hits and you sit it out."));
@@ -309,10 +314,6 @@ public final class HideInTheCrowd implements ArenaGame {
 		}
 		run.tell("Round " + state.round + ": " + hider.getPlainTextName() + " hides in the crowd. Seekers, count to " + COUNT + ".");
 		hider.sendSystemMessage(Component.literal("You're hiding. Walk like the crowd: no running, jumping or crouching, and never stand still for long."));
-		if (!state.warnedNames && !namesHidden(hider)) {
-			state.warnedNames = true;
-			run.tell("Names over heads are showing in this arena, which gives the hider away. Hide them in the preset to play it properly.");
-		}
 	}
 
 	/** The hider's moves, once a second: anything the crowd never does rings a bell where they stand. */
@@ -447,11 +448,6 @@ public final class HideInTheCrowd implements ArenaGame {
 		if (player == null) return;
 		AttributeInstance speed = player.getAttribute(Attributes.MOVEMENT_SPEED);
 		if (speed != null) speed.removeModifier(PACE.id());
-	}
-
-	private static boolean namesHidden(ServerPlayer player) {
-		PlayerTeam team = player.level().getServer().getScoreboard().getPlayersTeam(player.getScoreboardName());
-		return team != null && team.getNameTagVisibility() == Team.Visibility.NEVER;
 	}
 
 	private static int jumps(ServerPlayer player) {

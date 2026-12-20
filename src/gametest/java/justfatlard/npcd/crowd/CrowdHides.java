@@ -312,6 +312,7 @@ public final class CrowdHides implements FabricClientGameTest {
 		@Override public int secondsLeft() { return -1; }
 		@Override public void title(ServerPlayer player, String title, @Nullable String subtitle) {}
 		@Override public void keep(Entity mob) {}
+		@Override public void watch(net.minecraft.server.level.ServerPlayer player) {}
 		@Override public boolean toggle(Setting.Toggle setting) { return setting.byDefault(); }
 		@Override public int number(Setting.Number setting) { return numbers.getOrDefault(setting.key(), setting.byDefault()); }
 		@Override public String choice(Setting.Choice setting) { return setting.byDefault(); }

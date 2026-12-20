@@ -28,7 +28,7 @@ On the Game tab of the preset editor:
 | Round length | 120 seconds | how long the hider has to stay unfound, from 30 seconds to 10 minutes |
 | Strikes | 3 | how many wrong hits a seeker gets before sitting the round out, from 1 to 10 |
 
-Keep names over heads hidden in the preset. With them showing, the hider's name gives them away, and the game says so when a round starts.
+Names over heads stay hidden whatever the preset says, since the hider's name would give them away. A seeker who arrives while the others count shuts their eyes for the rest of the count too.
 
 ## What players need
 
