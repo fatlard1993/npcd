@@ -19,12 +19,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerConnection;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.entity.FakePlayer;
-import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -88,7 +86,7 @@ public final class CrowdHides implements FabricClientGameTest {
 				dressedAs(state, hider);
 				check(slowed(hider), "the hider is not slowed to the crowd's walk");
 				check(seeker.hasEffect(MobEffects.BLINDNESS), "the seeker can see while the hider slips in");
-				check(hit(seeker, state.crowd.people().getFirst()) == InteractionResult.FAIL && state.strikes.isEmpty(),
+				check(game.hit(run[0], seeker, state.crowd.people().getFirst()) == InteractionResult.FAIL && state.strikes.isEmpty(),
 					"a hit while counting was a strike, or landed");
 				for (int i = 0; i < HideInTheCrowd.COUNT; i++) game.tick(run[0]);
 				check(state.phase == HideInTheCrowd.Phase.SEEKING, "the seeking did not start after the count: " + state.phase);
@@ -140,11 +138,11 @@ public final class CrowdHides implements FabricClientGameTest {
 				// Round one: two wrong hits, and the seeker is out, which hands the hider the round.
 				Npc wrong = state.crowd.people().getFirst();
 				float health = wrong.getHealth();
-				check(hit(seeker, wrong) == InteractionResult.FAIL, "a hit on the crowd was let land");
+				check(game.hit(run[0], seeker, wrong) == InteractionResult.FAIL, "a hit on the crowd was let land");
 				check(state.strikes.getOrDefault(seeker.getUUID(), 0) == 1, "a hit on the crowd was not a strike");
 				check(wrong.getHealth() == health && !wrong.isRemoved(), "a hit on the crowd hurt it");
 				check(game.status(run[0], seeker).contains("strikes 1 of " + STRIKES), "the seeker's line is " + game.status(run[0], seeker));
-				hit(seeker, state.crowd.people().get(1));
+				game.hit(run[0], seeker, state.crowd.people().get(1));
 				check(state.wins.getOrDefault(hider.getUUID(), 0) == 1 && state.phase == HideInTheCrowd.Phase.BETWEEN,
 					"the seeker struck out and the hider did not take the round: " + state.wins + " " + state.phase);
 				check(!slowed(hider) && hider.hasEffect(MobEffects.GLOWING), "the last hider is still slowed, or not shown");
@@ -165,7 +163,7 @@ public final class CrowdHides implements FabricClientGameTest {
 				hider = byId(run[0], state.hider);
 				seeker = other(run[0], hider);
 				for (int i = 0; i < HideInTheCrowd.COUNT; i++) game.tick(run[0]);
-				check(hit(seeker, hider) == InteractionResult.FAIL, "a hit on the hider was let land");
+				check(game.hit(run[0], seeker, hider) == InteractionResult.FAIL, "a hit on the hider was let land");
 				check(state.wins.getOrDefault(seeker.getUUID(), 0) == 2 && state.phase == HideInTheCrowd.Phase.BETWEEN,
 					"finding the hider did not win the seeker the round: " + state.wins + " " + state.phase);
 				ServerPlayer leading = seeker;
@@ -175,7 +173,7 @@ public final class CrowdHides implements FabricClientGameTest {
 				check(leading.getUUID().equals(state.hider), "the same player hid twice in one go round");
 				seeker = other(run[0], leading);
 				for (int i = 0; i < HideInTheCrowd.COUNT; i++) game.tick(run[0]);
-				for (int i = 0; i < STRIKES; i++) hit(seeker, state.crowd.people().get(i));
+				for (int i = 0; i < STRIKES; i++) game.hit(run[0], seeker, state.crowd.people().get(i));
 				for (int i = 0; i < HideInTheCrowd.BREAK; i++) game.tick(run[0]);
 				check(run[0].winner == leading && state.phase == HideInTheCrowd.Phase.OVER,
 					"the most rounds won did not take the game: " + (run[0].winner == null ? "nobody" : run[0].winner.getPlainTextName()) + " " + state.wins);
@@ -260,10 +258,6 @@ public final class CrowdHides implements FabricClientGameTest {
 		}
 	}
 
-	private static InteractionResult hit(ServerPlayer seeker, Entity target) {
-		return AttackEntityCallback.EVENT.invoker().interact(seeker, seeker.level(), InteractionHand.MAIN_HAND, target, null);
-	}
-
 	private static boolean slowed(ServerPlayer player) {
 		var speed = player.getAttribute(Attributes.MOVEMENT_SPEED);
 		return speed != null && speed.hasModifier(justfatlard.npcd.Main.id("crowd_pace"));
@@ -310,6 +304,14 @@ public final class CrowdHides implements FabricClientGameTest {
 		@Override public CompoundTag data() { return data; }
 		@Override public void tell(String words) { said.add(words); }
 		@Override public @Nullable BlockPos place(String name, int east, int south, int reach, int headroom, boolean guarded) { return null; }
+		@Override public @Nullable BlockPos placed(String name) { return null; }
+		@Override public void release(String name) {}
+		@Override public int teams() { return 0; }
+		@Override public String teamName(int team) { return "Team " + (team + 1); }
+		@Override public BlockPos start(int team) { return center; }
+		@Override public int secondsLeft() { return -1; }
+		@Override public void title(ServerPlayer player, String title, @Nullable String subtitle) {}
+		@Override public void keep(Entity mob) {}
 		@Override public boolean toggle(Setting.Toggle setting) { return setting.byDefault(); }
 		@Override public int number(Setting.Number setting) { return numbers.getOrDefault(setting.key(), setting.byDefault()); }
 		@Override public String choice(Setting.Choice setting) { return setting.byDefault(); }

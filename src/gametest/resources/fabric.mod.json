@@ -13,6 +13,7 @@
 			"justfatlard.npcd.gametest.SkinSafety",
 			"justfatlard.npcd.gametest.GivesQuests",
 			"justfatlard.npcd.crowd.CrowdHides",
+			"justfatlard.npcd.crowd.CrowdInArena",
 			"justfatlard.npcd.gametest.Showcase"
 		]
 	},

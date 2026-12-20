@@ -13,7 +13,6 @@ import justfatlard.pvp_dimensions.api.ArenaGame;
 import justfatlard.pvp_dimensions.api.GameRun;
 import justfatlard.pvp_dimensions.api.Setting;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -28,7 +27,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Team;
@@ -103,7 +101,6 @@ public final class HideInTheCrowd implements ArenaGame {
 	private final Map<String, State> states = new HashMap<>();
 
 	public HideInTheCrowd() {
-		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> hit(player, entity));
 		// The crowd goes before the world saves, so a restart finds no strangers on the ground.
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
 			for (State state : states.values()) {
@@ -343,9 +340,9 @@ public final class HideInTheCrowd implements ArenaGame {
 	}
 
 	/** A seeker's hit on the crowd or the hider, heard before it lands: nobody is ever hurt by it. */
-	InteractionResult hit(Player attacker, Entity target) {
-		if (!(attacker instanceof ServerPlayer seeker)) return InteractionResult.PASS;
-		State state = playing(seeker);
+	@Override
+	public InteractionResult hit(GameRun run, ServerPlayer seeker, Entity target) {
+		State state = states.get(run.id());
 		if (state == null) return InteractionResult.PASS;
 		boolean crowd = target instanceof Npc npc && state.crowd.holds(npc);
 		boolean found = target instanceof ServerPlayer player && player.getUUID().equals(state.hider);
@@ -409,13 +406,6 @@ public final class HideInTheCrowd implements ArenaGame {
 	}
 
 	// --- Helpers ---
-
-	private @Nullable State playing(ServerPlayer player) {
-		for (State state : states.values()) {
-			if (state.run.players().contains(player)) return state;
-		}
-		return null;
-	}
 
 	private static @Nullable ServerPlayer hiderOf(State state) {
 		if (state.hider == null) return null;
