@@ -30,6 +30,9 @@
 		"pandorical": ">=15.48.0",
 		"fabric-api": "${fabricApiVersion}"
 	},
+	"breaks": {
+		"pvp-dimensions-justfatlard": "<1.17.0"
+	},
 	"suggests": {
 		"village-quests-justfatlard": "*",
 		"pvp-dimensions-justfatlard": "*"
