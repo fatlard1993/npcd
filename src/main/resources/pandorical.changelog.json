@@ -5,6 +5,10 @@
 	],
 	"group": "Together",
 	"versions": {
+		"0.3.1": [
+			"Hide in the crowd hears a seeker's hit through the arena, and is played in a real arena.",
+			"Hide in the crowd hides the names over heads itself, whatever a host sets, and a seeker who arrives mid-count shuts their eyes for the rest of it."
+		],
 		"0.3.0": [
 			"Hide in the crowd, with PvP Dimensions: one player hides in a wandering crowd that all wears their face, and the rest find them with a hit. Every wrong hit is a strike, running or standing still rings a bell, and the most rounds won takes it."
 		],
