@@ -17,6 +17,16 @@ An NPC works with its maker's rights. It opens and breaks only what they could. 
 
 Tasks come first. Tell an NPC running a program to walk somewhere or say something and it does that. The program waits, then picks up where it left off.
 
+## Sailing a ship
+
+With [Big Boats](https://github.com/fatlard1993/big-boats) installed, an NPC can take the helm and carry whoever clicked it to a named berth:
+
+```
+/npc ferryman program set on click; ask Where to?; choice Harbour Town; take 1 emerald from clicker; sail to Harbour Town; put emerald into nearest chest; choice Lighthouse; take 1 emerald from clicker; sail to Lighthouse; put emerald into nearest chest; end; end
+```
+
+Stand it on the deck of a docked ship. It sails with its maker's rights, so an op's NPC, which belongs to nobody, sails only a ship anyone may. The fare goes back to the passenger if she does not get there. How to name a berth, and what she does when something is in the way, is in Big Boats' [ferry guide](https://github.com/fatlard1993/big-boats/blob/main/docs/ferries.md).
+
 ## Answering a click
 
 ```
@@ -36,4 +46,4 @@ A program can answer a click instead, with lines of its own and a question on th
 /npc baker program set on click; look at clicker; ask Want some Bread?; choice Yes; say Here you go.; give bread to clicker; choice No; say Suit yourself.; end; end
 ```
 
-`on click` runs the lines down to its `end` when a player right-clicks, `on click with <item>` only for one holding that, and the program carries on from the top after. Inside, `clicker` is the player who clicked: `look at clicker`, `take <item> from clicker` for a payment, `give <item> to clicker` to hand over what the NPC holds, `trade <item> for [count] <item>` to sell it, `if clicker holding <item>`. With [Player Trade](https://github.com/fatlard1993/player-trade) installed, a give and a trade open its trade screen, the NPC's side named after it. `ask <words>` shows the question on Pandorical's dialog screen with a button for each `choice` down to its `end`, and runs the lines under the one pressed. `show <screen>` opens a screen of your own instead, written as a JSON file in a datapack (`show mypack:shop` opens `data/mypack/pandorical/screens/shop.json`), each `choice` naming one of its buttons; the format is in [Pandorical's guide](https://github.com/fatlard1993/pandorical/blob/main/DEVELOPMENT.md#screen-files). A program with an `on click` for what the player holds answers before the clicks set above; one without leaves them to answer. Copper Golem Workers' readme has the whole of it, under [Clicks and Questions](https://github.com/fatlard1993/copper-golem-workers/blob/main/docs/programs.md#clicks-and-questions).
+`on click` runs the lines down to its `end` when a player right-clicks, `on click with <item>` only for one holding that, and the program carries on from the top after. Inside, `clicker` is the player who clicked: `look at clicker`, `take <item> from clicker` for a payment, all they hold or `take 1 emerald from clicker` for just that many, `give <item> to clicker` to hand over what the NPC holds, `trade <item> for [count] <item>` to sell it, `if clicker holding <item>`. With [Player Trade](https://github.com/fatlard1993/player-trade) installed, a give and a trade open its trade screen, the NPC's side named after it. `ask <words>` shows the question on Pandorical's dialog screen with a button for each `choice` down to its `end`, and runs the lines under the one pressed. `show <screen>` opens a screen of your own instead, written as a JSON file in a datapack (`show mypack:shop` opens `data/mypack/pandorical/screens/shop.json`), each `choice` naming one of its buttons; the format is in [Pandorical's guide](https://github.com/fatlard1993/pandorical/blob/main/DEVELOPMENT.md#screen-files). A program with an `on click` for what the player holds answers before the clicks set above; one without leaves them to answer. Copper Golem Workers' readme has the whole of it, under [Clicks and Questions](https://github.com/fatlard1993/copper-golem-workers/blob/main/docs/programs.md#clicks-and-questions).
