@@ -209,7 +209,58 @@ public final class NpcBehaviour implements FabricClientGameTest {
 				check(emeralds == 5 && ferryman[0].getMainHandItem().isEmpty(), "the player has " + emeralds + " emeralds of 5, the ferryman " + ferryman[0].getMainHandItem());
 				PandoricalApi.npcs().remove(ferryman[0]);
 			});
+
+			gateOpensToAHorn(session, floor[0]);
 		});
+	}
+
+	/** An NPC beside a gate opens it to a Ponder horn, and not to a Sing one, and gives whoever blew it its bread. */
+	private static void gateOpensToAHorn(Smoke.Session session, BlockPos floor) {
+		Npc[] keeper = new Npc[1];
+		BlockPos gate = floor.offset(5, 1, 2);
+		session.onServer(server -> {
+			ServerPlayer player = session.player();
+			ServerLevel level = (ServerLevel) player.level();
+			player.getInventory().clearContent();
+			level.setBlockAndUpdate(gate, Blocks.OAK_FENCE_GATE.defaultBlockState());
+			keeper[0] = PandoricalApi.npcs().create(level, Vec3.atBottomCenterOf(floor.offset(4, 1, 1)), 0F, "gatekeeper", null);
+			keeper[0].setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.BREAD));
+			var parsed = keeper[0].runProgram("on horn ponder; use nearest #fence_gates; give bread to clicker; end; wait 20");
+			check(parsed.ok(), "an on horn did not parse for an NPC: " + parsed.problems());
+		});
+		session.waitTicks(5);
+		blow(session, "sing");
+		session.waitTicks(60);
+		check(!open(session, gate), "an NPC answered a Sing horn with its on horn ponder");
+		blow(session, "ponder");
+		int answered = 0;
+		for (; answered < 40 && !hasBread(session); answered++) session.waitTicks(5);
+		check(open(session, gate), "an NPC did not open its gate to a Ponder horn");
+		check(hasBread(session), "clicker was not whoever blew the horn for an NPC");
+		session.onServer(server -> {
+			check(keeper[0].getProgramFailure() == null, "the gatekeeper stopped at " + keeper[0].getProgramFailure());
+			PandoricalApi.npcs().remove(keeper[0]);
+		});
+	}
+
+	/** Blows one of the game's horns as a player does, rested. */
+	private static void blow(Smoke.Session session, String call) {
+		session.onServer(server -> {
+			ServerPlayer player = session.player();
+			var key = net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.INSTRUMENT,
+				net.minecraft.resources.Identifier.withDefaultNamespace(call + "_goat_horn"));
+			ItemStack horn = net.minecraft.world.item.InstrumentItem.create(Items.GOAT_HORN,
+				server.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.INSTRUMENT).getOrThrow(key));
+			player.getCooldowns().removeCooldown(player.getCooldowns().getCooldownGroup(horn));
+			player.setItemInHand(InteractionHand.OFF_HAND, horn);
+			check(player.gameMode.useItem(player, player.level(), horn, InteractionHand.OFF_HAND).consumesAction(), "the horn did not sound");
+		});
+	}
+
+	private static boolean open(Smoke.Session session, BlockPos gate) {
+		boolean[] open = new boolean[1];
+		session.onServer(server -> open[0] = session.player().level().getBlockState(gate).getValue(net.minecraft.world.level.block.FenceGateBlock.OPEN));
+		return open[0];
 	}
 
 	private static boolean dialogOpen(Smoke.Session session) {
