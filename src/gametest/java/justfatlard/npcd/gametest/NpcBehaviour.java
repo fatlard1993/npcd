@@ -188,6 +188,27 @@ public final class NpcBehaviour implements FabricClientGameTest {
 				check(baker[0].getMainHandItem().isEmpty(), "the NPC still holds its bread");
 				PandoricalApi.npcs().remove(baker[0]);
 			});
+
+			// Told to sail with no mod here that sails ships: it says so, and the fare goes back.
+			Npc[] ferryman = new Npc[1];
+			session.onServer(server -> {
+				ServerPlayer player = session.player();
+				player.getInventory().clearContent();
+				player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.EMERALD, 5));
+				ferryman[0] = PandoricalApi.npcs().create((ServerLevel) player.level(), Vec3.atBottomCenterOf(floor[0].offset(3, 1, 1)), 0F, "ferryman", null);
+				var parsed = ferryman[0].runProgram("on click; take 2 emerald from clicker; sail to Harbour Town; end");
+				check(parsed.ok(), "a ferry's program did not parse for an NPC: " + parsed.problems());
+			});
+			session.waitTicks(5);
+			session.onServer(server -> check(ferryman[0].answerWithProgram(session.player()), "the ferryman did not take the click"));
+			session.waitTicks(100);
+			session.onServer(server -> {
+				String why = ferryman[0].getProgramFailure();
+				check(why != null && why.contains("sails ships"), "sailing with no ship mod stopped at " + why);
+				int emeralds = session.player().getInventory().countItem(Items.EMERALD);
+				check(emeralds == 5 && ferryman[0].getMainHandItem().isEmpty(), "the player has " + emeralds + " emeralds of 5, the ferryman " + ferryman[0].getMainHandItem());
+				PandoricalApi.npcs().remove(ferryman[0]);
+			});
 		});
 	}
 
