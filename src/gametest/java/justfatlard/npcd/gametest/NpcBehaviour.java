@@ -189,7 +189,7 @@ public final class NpcBehaviour implements FabricClientGameTest {
 				PandoricalApi.npcs().remove(baker[0]);
 			});
 
-			// Told to sail with no mod here that sails ships: it says so, and the fare goes back.
+			// Told to sail with no mod here that sails ships, or to a berth nobody named with one: it says which, and the fare goes back.
 			Npc[] ferryman = new Npc[1];
 			session.onServer(server -> {
 				ServerPlayer player = session.player();
@@ -204,7 +204,9 @@ public final class NpcBehaviour implements FabricClientGameTest {
 			session.waitTicks(100);
 			session.onServer(server -> {
 				String why = ferryman[0].getProgramFailure();
-				check(why != null && why.contains("sails ships"), "sailing with no ship mod stopped at " + why);
+				boolean ships = PandoricalApi.sailing().available();
+				check(why != null && why.contains(ships ? "no berth called Harbour Town" : "sails ships"),
+					"sailing " + (ships ? "to a berth nobody named" : "with no ship mod") + " stopped at " + why);
 				int emeralds = session.player().getInventory().countItem(Items.EMERALD);
 				check(emeralds == 5 && ferryman[0].getMainHandItem().isEmpty(), "the player has " + emeralds + " emeralds of 5, the ferryman " + ferryman[0].getMainHandItem());
 				PandoricalApi.npcs().remove(ferryman[0]);
